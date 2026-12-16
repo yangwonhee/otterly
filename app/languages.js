@@ -122,7 +122,7 @@ function languageCatalog() {
       const row = phrases[phraseId(id)];
       const examples =
         row &&
-        [row.down, row.up, row.calculator, row.browser].map((s) =>
+        [row.browser, row.calculator, row.down, row.up].map((s) =>
           Array.isArray(s) ? s[0] : s,
         );
       const status = row && {

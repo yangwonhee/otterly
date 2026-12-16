@@ -9,6 +9,11 @@ function preview(text) {
   input.placeholder = spoken || hint;
 }
 function applyLanguage(settings) {
+  // Wayland has no voice button without text, so mini would show nothing.
+  document.body?.classList?.toggle(
+    "mini",
+    settings.mini !== false && !settings.wayland,
+  );
   const entry = settings.languages.find((l) => l.id === settings.language);
   wording = entry?.status;
   input.lang = $("answer").lang = entry?.id || "";
@@ -42,11 +47,40 @@ function resizeBar() {
     // Ask for the full page even when it is squeezed into the compact window.
     const limit = parseFloat(getComputedStyle(settings).maxHeight);
     height += Math.min(settings.scrollHeight, limit) - settings.offsetHeight;
+    // The sidebar layout has a fixed height; the panel may not have grown yet.
+    height = Math.max(
+      height,
+      settings.offsetHeight +
+        parseFloat(style.marginTop) +
+        parseFloat(style.marginBottom),
+    );
   }
-  sky.send("resize", height, !settings.hidden);
+  // Mini mode: size the window to what is visible (mic, or reply bubble).
+  const mini = !!document.body?.classList?.contains("mini") && settings.hidden;
+  const width = mini
+    ? Math.max(
+        $("command").getBoundingClientRect().width,
+        $("response").hidden ? 0 : $("response").getBoundingClientRect().width,
+        $("approval").hidden ? 0 : $("approval").getBoundingClientRect().width,
+        $("tour").hidden ? 0 : $("tour").getBoundingClientRect().width,
+        $("history").hidden ? 0 : $("history").getBoundingClientRect().width,
+      ) +
+      parseFloat(style.marginLeft) +
+      parseFloat(style.marginRight) +
+      4
+    : undefined;
+  sky.send("resize", height, !settings.hidden, width);
 }
 const barObserver = new ResizeObserver(resizeBar);
+// Fold the text field away again when the bar loses focus.
+// A typed draft keeps it open, so a later click can't send hidden text.
+globalThis.window?.addEventListener("blur", () => {
+  if (!input.value.trim()) document.body?.classList?.remove("typing");
+});
 barObserver.observe(panel);
+// In mini mode the window follows the pill and bubble, which can outgrow it.
+barObserver.observe($("command"));
+barObserver.observe($("response"));
 // Switching tabs can change the content height without resizing the panel.
 for (const child of $("settings").children) barObserver.observe(child);
 
@@ -58,6 +92,43 @@ function syncResponse() {
     !$("approval").hidden ||
     !$("answer").textContent ||
     (listeningMessage && voice && !$("identity").hidden);
+}
+// The otter appears and moves only while Otterly is working.
+// It listens (raises a paw) while voice is on, and bobs while working.
+const otterMoves = {
+  work: [0, 1, 2, 3, 4, 5].map((i) => [
+    `work-${i}`,
+    [180, 120, 110, 140, 180, 140][i],
+  ]),
+  listen: [
+    ["listen-0", 300],
+    ["listen-1", 160],
+    ["listen-2", 400],
+    ["listen-1", 160],
+  ],
+};
+let otterTimer = null;
+let otterMove = null;
+let otterFrame = 0;
+function otter(move) {
+  const img = $("otter");
+  if (!img) return;
+  img.hidden = !move;
+  img.classList.toggle("listening", move === "listen");
+  if (move === otterMove) return;
+  if (otterTimer) clearTimeout(otterTimer);
+  otterTimer = null;
+  otterMove = move;
+  otterFrame = 0;
+  if (!move || typeof setTimeout !== "function") return;
+  const frames = otterMoves[move];
+  const next = () => {
+    const [name, wait] = frames[otterFrame];
+    img.src = `../assets/otter/${name}.png`;
+    otterFrame = (otterFrame + 1) % frames.length;
+    otterTimer = setTimeout(next, wait);
+  };
+  next();
 }
 function refresh() {
   const text = !!input.value.trim();
@@ -71,6 +142,7 @@ function refresh() {
       : tr("Start voice");
   $("go").setAttribute("aria-label", $("go").title);
   $("stop").hidden = !busy && !voice;
+  otter(busy ? "work" : voice ? "listen" : null);
   $("state").textContent = voice
     ? prefs?.liveModels?.[prefs.provider] || prefs?.provider === "minicpm"
       ? tr("Sharing mic + screen")
@@ -81,17 +153,49 @@ function refresh() {
   $("identity").classList.toggle("listening", voice);
   syncResponse();
 }
+// Mini mode shows only replies in the bubble. Progress like "Looking…" is
+// in the menu bar already. Replies fade after 15 seconds.
+let bubbleTimer;
+function progress(text) {
+  return (
+    !text ||
+    (text.length <= 40 && text.endsWith("…")) ||
+    text === "Done" ||
+    text === tr("Done") ||
+    text === wording?.done
+  );
+}
+// Longer replies stay longer; hovering the bubble keeps it open.
+function bubbleTime(text) {
+  return Math.min(90000, 15000 + String(text).length * 70);
+}
+function armBubble(text) {
+  clearTimeout(bubbleTimer);
+  if (typeof setTimeout !== "function") return;
+  bubbleTimer = setTimeout(function close() {
+    if ($("response").matches?.(":hover"))
+      bubbleTimer = setTimeout(close, 2000);
+    else status("");
+  }, bubbleTime(text));
+}
 function status(text) {
+  remember(text);
+  if (!!document.body?.classList?.contains("mini")) {
+    clearTimeout(bubbleTimer);
+    if (progress(text)) text = "";
+    else armBubble(text);
+  }
   const answer = $("answer");
   const { scrollTop, scrollHeight, clientHeight, textContent } = answer;
   const atBottom = scrollHeight - clientHeight - scrollTop <= 1;
   listeningMessage = text === "Listening…" || text === tr("Listening…");
-  answer.textContent =
+  const shown =
     wording && text === "Listening…"
       ? wording.listening + "…"
       : wording && text === "Done"
         ? wording.done
         : text;
+  showMarkdown(answer, shown);
   syncResponse();
   // Keep the reader's place only while the same reply is growing or finishing.
   answer.scrollTop =
@@ -170,6 +274,7 @@ $("command").onsubmit = async (e) => {
   if (!$("settings").hidden) return;
   if (input.value.trim()) {
     preview("");
+    asked = input.value.trim();
     sky.send("command", input.value);
     input.value = "";
     refresh();
@@ -299,6 +404,9 @@ sky.on("ui", async (name, data) => {
     case "focus":
       input.focus();
       break;
+    case "expand":
+      document.body?.classList?.add("typing");
+      break;
     case "review":
       $("approval").hidden = !data;
       syncResponse();
@@ -307,6 +415,7 @@ sky.on("ui", async (name, data) => {
       status(data);
       break;
     case "partial":
+      if (data && String(data).trim()) asked = String(data).trim();
       preview(data);
       break;
     case "busy":
@@ -335,3 +444,207 @@ sky.on("ui", async (name, data) => {
   }
 });
 input.focus();
+
+// First-run tour: three otter tips under the mic, shown once after setup.
+const tourSteps = [
+  ["tour-mic", "Press the microphone and just talk. Press it again to stop."],
+  [
+    "tour-hover",
+    "Hover the microphone for settings. What you say appears in the menu bar.",
+  ],
+  [
+    "tour-type",
+    "Press {shortcut} to type instead. Replies show up here in a bubble.",
+  ],
+];
+let tourAt = -1;
+let tourTimer;
+function tourDone() {
+  try {
+    const store = globalThis.localStorage;
+    return !store || store.getItem("otterly-tour") === "done";
+  } catch {
+    return true;
+  }
+}
+function showTour(step) {
+  clearTimeout(tourTimer);
+  tourAt = step;
+  if (step >= tourSteps.length) {
+    $("tour").hidden = true;
+    try {
+      globalThis.localStorage?.setItem("otterly-tour", "done");
+    } catch {}
+    return;
+  }
+  const [art, text] = tourSteps[step];
+  $("tourArt").onerror = () => {
+    $("tourArt").onerror = null;
+    $("tourArt").src = "../assets/otter/idle.png";
+  };
+  $("tourArt").src = `../assets/otter/${art}.png`;
+  $("tourText").textContent = tr(text).replace(
+    "{shortcut}",
+    prefs?.shortcut || "Ctrl + Space",
+  );
+  $("tourStep").textContent = `${step + 1} / ${tourSteps.length}`;
+  $("tourNext").textContent =
+    step === tourSteps.length - 1 ? tr("Got it") : tr("Next");
+  $("tourSkip").textContent = tr("Skip");
+  $("tourSkip").hidden = step === tourSteps.length - 1;
+  $("tour").hidden = false;
+  // Moves on by itself if left alone, so it never blocks the bar.
+  if (typeof setTimeout === "function")
+    tourTimer = setTimeout(() => showTour(step + 1), 12000);
+}
+function startTour() {
+  if (tourAt >= 0 || tourDone() || prefs?.wayland) return;
+  showTour(0);
+}
+$("tourNext").onclick = () => showTour(tourAt + 1);
+$("tourSkip").onclick = () => showTour(tourSteps.length);
+
+// Mini bar: press and drag anywhere on the pill (the mic too) to move it.
+// A press that moves less than 4px is still a click.
+{
+  let start = null;
+  let dragged = false;
+  const pill = $("command");
+  pill.addEventListener?.("pointerdown", (e) => {
+    if (!document.body?.classList?.contains("mini") || e.button !== 0) return;
+    if (e.target === input) return;
+    start = { x: e.screenX, y: e.screenY, id: e.pointerId };
+    dragged = false;
+  });
+  pill.addEventListener?.("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.screenX - start.x;
+    const dy = e.screenY - start.y;
+    if (!dragged && Math.hypot(dx, dy) < 4) return;
+    if (!dragged) {
+      dragged = true;
+      pill.setPointerCapture?.(e.pointerId);
+      document.body.classList.add("dragging");
+      sky.send("drag", "start");
+    }
+    sky.send("drag", "move", dx, dy);
+  });
+  const end = () => {
+    start = null;
+    document.body?.classList?.remove("dragging");
+  };
+  pill.addEventListener?.("pointerup", end);
+  pill.addEventListener?.("pointercancel", end);
+  // Swallow the click that ends a drag so it doesn't toggle voice.
+  pill.addEventListener?.(
+    "click",
+    (e) => {
+      if (!dragged) return;
+      dragged = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+}
+
+// ── Conversation history ────────────────────────────────────────────────
+// Every request and reply is kept (on this computer only) so a reply that
+// faded from the bubble can be read again. Clicking the otter opens it.
+function showMarkdown(el, text) {
+  const md = globalThis.markdown;
+  if (!md || !text || typeof el.replaceChildren !== "function") {
+    el.textContent = text;
+    return;
+  }
+  el.replaceChildren(md.render(text, document));
+  // textContent still gives the plain reply for the scroll logic.
+}
+const historyKey = "otterly-history";
+let asked = "";
+let chats = [];
+try {
+  chats = JSON.parse(globalThis.localStorage?.getItem(historyKey) || "[]");
+  if (!Array.isArray(chats)) chats = [];
+} catch {
+  chats = [];
+}
+let saveTimer;
+function saveChats() {
+  clearTimeout(saveTimer);
+  if (typeof setTimeout !== "function") return;
+  saveTimer = setTimeout(() => {
+    try {
+      globalThis.localStorage?.setItem(
+        historyKey,
+        JSON.stringify(chats.slice(-200)),
+      );
+    } catch {}
+  }, 400);
+}
+function reply(text) {
+  return (
+    !progress(text) &&
+    text !== "Listening…" &&
+    text !== tr("Listening…") &&
+    !/^(Paused|일시 중지)/.test(text)
+  );
+}
+function remember(text) {
+  if (typeof text !== "string" || !reply(text)) return;
+  const last = chats[chats.length - 1];
+  if (asked) {
+    chats.push({ role: "user", text: asked, at: Date.now() });
+    asked = "";
+    chats.push({ role: "otter", text, at: Date.now() });
+  } else if (
+    last?.role === "otter" &&
+    (text.startsWith(last.text) || last.text.startsWith(text))
+  )
+    // A streamed reply growing (or settling) in place.
+    last.text = text.length >= last.text.length ? text : last.text;
+  else chats.push({ role: "otter", text, at: Date.now() });
+  if (chats.length > 200) chats = chats.slice(-200);
+  saveChats();
+  if (!$("history").hidden) drawHistory();
+}
+function drawHistory() {
+  const list = $("historyList");
+  if (typeof list.replaceChildren !== "function") return;
+  const atBottom = list.scrollHeight - list.clientHeight - list.scrollTop <= 24;
+  list.replaceChildren(
+    ...chats.map((m) => {
+      const item = document.createElement("div");
+      item.className = "chat " + m.role;
+      item.dir = "auto";
+      if (m.role === "user") item.textContent = m.text;
+      else showMarkdown(item, m.text);
+      return item;
+    }),
+  );
+  $("historyEmpty").hidden = chats.length > 0;
+  if (atBottom) list.scrollTop = list.scrollHeight;
+}
+function openHistory(open = $("history").hidden) {
+  $("history").hidden = !open;
+  document.body?.classList?.toggle("chatting", open);
+  if (open) {
+    status("");
+    drawHistory();
+    $("historyList").scrollTop = $("historyList").scrollHeight;
+  }
+  resizeBar();
+}
+$("chats").onclick = (e) => {
+  e.stopPropagation();
+  openHistory();
+};
+$("otter").onclick = () => openHistory(true);
+$("answer").onclick = () => openHistory(true);
+$("historyClose").onclick = () => openHistory(false);
+$("historyClear").onclick = () => {
+  chats = [];
+  saveChats();
+  drawHistory();
+};
+barObserver.observe($("history"));

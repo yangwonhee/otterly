@@ -972,7 +972,7 @@ app
       'document.documentElement.lang==="ko" && $("micPerm").textContent==="설정 ↗"',
     );
     assert.equal(await run('$("micRow").hidden'), false);
-    assert.equal(await run('$("prompt").placeholder'), "Opensky에 요청하세요…");
+    assert.equal(await run('$("prompt").placeholder'), "Otterly에 요청하세요…");
     assert.equal(
       await run(
         '$("provider").querySelector("option[value=custom]").textContent',
@@ -982,7 +982,7 @@ app
     console.log("Korean settings and microphone recovery passed");
     console.log("Synthetic capture, crop and recording passed");
     await run("openSettings()");
-    assert.equal(await run('$("quit").textContent'), "Opensky 종료");
+    assert.equal(await run('$("quit").textContent'), "Otterly 종료");
     assert.equal(
       await run(`(() => {
         const header = $("settings").querySelector("header");
@@ -1001,7 +1001,7 @@ app
     );
     await run('$("quit").click()');
     await quitting;
-    console.log("Settings Quit Opensky reaches app shutdown");
+    console.log("Settings Quit Otterly reaches app shutdown");
     app.exit(process.exitCode || 0);
   })
   .catch((e) => {

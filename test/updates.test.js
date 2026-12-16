@@ -89,7 +89,7 @@ function fixture(answers, overrides = {}) {
     request: async (url) => {
       assert.match(
         url,
-        /^https:\/\/api.github.com\/repos\/saadkamal\/opensky\/releases\?/,
+        /^https:\/\/api.github.com\/repos\/yangwonhee\/otterly\/releases\?/,
       );
       return Response.json([mac]);
     },
@@ -115,7 +115,7 @@ test("download and restart are separate user choices", async () => {
   assert.equal(engine.autoDownload, false);
   assert.ok(
     events.includes(
-      "https://github.com/saadkamal/opensky/releases/download/v0.10.1/",
+      "https://github.com/yangwonhee/otterly/releases/download/v0.10.1/",
     ),
   );
   assert.ok(!events.includes("install"));
@@ -140,7 +140,7 @@ test("Chinese update prompts preserve version numbers and the choice to defer", 
     });
     await client.check();
     assert.deepEqual(prompt.buttons, [download, later]);
-    assert.match(prompt.message, /Opensky 0\.10\.1/);
+    assert.match(prompt.message, /Otterly 0\.10\.1/);
     assert.match(prompt.detail, /0\.6\.2/);
     assert.equal(prompt.cancelId, 1);
     assert.deepEqual(events, []);
@@ -167,7 +167,7 @@ test("a source build only opens the official release page", async () => {
   await client.check();
   assert.equal(
     target,
-    "https://github.com/saadkamal/opensky/releases/tag/v0.10.1",
+    "https://github.com/yangwonhee/otterly/releases/tag/v0.10.1",
   );
   assert.deepEqual(events, ["View release"]);
 });

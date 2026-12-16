@@ -1,3 +1,20 @@
+<p align="center"><img src="assets/otter/idle.png" width="96" alt="Otterly"></p>
+
+# Otterly
+
+**Otterly** is a customized fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal (MIT). It keeps Opensky's desktop agent and adds:
+
+- **On-device streaming speech** with Moonshine (English, Korean, Japanese, Chinese, Arabic, French) and Silero VAD with an auto-tuned threshold
+- **Mini mode**: only a draggable otter mic floats on screen; replies appear in a speech bubble with Markdown (tables, lists, code)
+- **Conversation history**: click the otter to read past requests and replies
+- **Menu bar mirror** of what you said and what Otterly is doing, plus xylophone chimes per step
+- **Claude** as a provider (Opus 5.5 / Sonnet 5.5 / Haiku 5.5) next to ChatGPT
+- A macOS-style Settings window, a first-run language picker and tour, and Korean UI throughout
+
+Everything below is the original Opensky README.
+
+---
+
 <p align="center">
   <a href="https://saadkamal.github.io/opensky/"><img src="docs/banner.png" width="600" alt="Opensky — Your desktop, by voice or text."></a>
 </p>

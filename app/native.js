@@ -76,8 +76,12 @@ function quartz() {
     post(0, e);
     release(e);
   };
+  let ownKeys = 0;
   return {
-    typing: () => idle(1, 10) < 0.032,
+    // macOS records our own posted key events in the HID idle time a few tens
+    // of milliseconds after posting them. Without this, Otterly's own typing
+    // looks like the user typing and every keyboard step "takes control".
+    typing: () => Date.now() - ownKeys > 500 && idle(1, 10) < 0.032,
     move: (p) => emit(mouse(null, 5, p, 0)),
     click(p, button, count) {
       const right = button === "right";
@@ -90,11 +94,13 @@ function quartz() {
     },
     scroll: (dy) => emit(wheel(null, 0, 1, "int", -dy)),
     key(code, down, mask) {
+      ownKeys = Date.now();
       const e = keyboard(null, code, down);
       flags(e, mask);
       emit(e);
     },
     type(value) {
+      ownKeys = Date.now();
       for (const chunk of value.match(/.{1,12}/gsu) || []) {
         for (const down of [true, false]) {
           const e = keyboard(null, 0, down);

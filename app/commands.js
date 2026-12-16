@@ -18,6 +18,13 @@ const programs = {
   textedit: ["TextEdit", "notepad.exe"],
   notepad: ["TextEdit", "notepad.exe"],
 };
+// Rex (terminal) is a Mac app here. On other systems there is nothing to open.
+if (process.platform === "darwin") programs.rex = ["Rex", null];
+// Korean names for "<app> 열어줘". Exact names only: never fuzzy-match here.
+const koreanApps = {
+  렉스: "rex",
+  rex: "rex",
+};
 const appNames = [...Object.keys(programs), ...folders];
 if (process.platform === "win32") appNames.push(...windowsApps);
 // Names models often use for the same programs.
@@ -125,7 +132,7 @@ function normalizeShortcut(value) {
 // Workflows also accept these prefixes but their values are case-sensitive.
 function withoutCommandPrefix(input) {
   return input
-    .replace(/^(?:hey,?\s+)?open\s*sky,?\s+/i, "")
+    .replace(/^(?:hey,?\s+)?(?:otterly|open\s*sky|오터리|수달아?),?\s+/i, "")
     .replace(/^(?:please,?\s+)?(?:can|could)\s+you\s+/i, "")
     .replace(/^please,?\s+/i, "");
 }
@@ -152,6 +159,15 @@ function local(input, language, platform = process.platform) {
     if (arrow) return { action: "press", text: arrows[arrow[1]] };
   }
   const text = spoken(input);
+  // "렉스 열어줘", "렉스 켜 줘", "Rex 실행해줘": open the app without the model.
+  const korean =
+    /^(\S+?)(?:을|를)?\s*(?:열어\s*줘|열어\s*주세요|열어|켜\s*줘|켜\s*주세요|켜|실행해\s*줘|실행해\s*주세요|실행해|실행)$/u.exec(
+      text,
+    );
+  if (korean && Object.hasOwn(koreanApps, korean[1])) {
+    const name = koreanApps[korean[1]];
+    if (Object.hasOwn(programs, name)) return { action: "open", text: name };
+  }
   // "Open up Safari", "open the calculator app" and "open my pictures folder".
   const open =
     /^open (?:up )?(?:(?:my|the) )?([a-z ]+?)(?: (app|folder))?$/.exec(text);

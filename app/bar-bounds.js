@@ -1,10 +1,12 @@
 const compact = { width: 360, height: 62 };
+// Settings use a macOS-style sidebar, so they need more room.
+const settingsWidth = 680;
 
 // Keep the bar's top center as its anchor. A panel that grows near a
 // display edge may have to shift, but closing it should undo that shift.
 // Dragging either size establishes a new anchor on the current display.
 class BarBounds {
-  fit(screen, current, height = current.height, settings = false) {
+  fit(screen, current, height = current.height, settings = false, width) {
     const { bounds, workArea } = screen.getDisplayMatching(current);
     // Electron can return a display even when the bar's screen is gone.
     if (
@@ -18,12 +20,16 @@ class BarBounds {
         null,
         height,
         settings,
+        width,
       );
-    return this.place(workArea, current, height, settings);
+    return this.place(workArea, current, height, settings, width);
   }
 
-  place(area, current, height, settings = false) {
-    const width = Math.min(area.width, settings ? 480 : compact.width);
+  place(area, current, height, settings = false, fixed) {
+    const width = Math.min(
+      area.width,
+      settings ? settingsWidth : fixed || compact.width,
+    );
     height = Math.min(
       area.height,
       670,
@@ -51,4 +57,4 @@ class BarBounds {
     return this.last;
   }
 }
-module.exports = { compact, BarBounds };
+module.exports = { compact, settingsWidth, BarBounds };

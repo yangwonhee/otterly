@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("sky", {
         "audio",
         "command",
         "warm",
+        "drag",
       ].includes(name)
     )
       ipc.send(name, ...args);
@@ -28,6 +29,7 @@ contextBridge.exposeInMainWorld("sky", {
         "checkUpdates",
         "automaticUpdates",
         "startAtLogin",
+        "chooseLanguage",
         "pointerMode",
         "account",
         "routerModels",

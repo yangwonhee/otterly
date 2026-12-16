@@ -8,6 +8,10 @@ const { tool, validate, maxSteps, LocalCommands } = require("./commands");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech } = require("./speech");
+const moonshine = require("./moonshine");
+const vad = require("./vad");
+const { LiveTranscript, TranscriptFixer } = require("./live-transcript");
+const { NameFixer } = require("./name-fixer");
 const { takeProviderEnvironment } = require("./providers");
 
 function command() {
@@ -128,7 +132,7 @@ class Server {
     await this.request("initialize", {
       clientInfo: {
         name: "opensky",
-        title: "Opensky",
+        title: "Otterly",
         version: require("../package.json").version,
       },
       capabilities: { experimentalApi: true },
@@ -189,7 +193,7 @@ class Subscription {
     };
     this.speech = new Speech(
       () => {
-        this.interrupt();
+        this.interrupt(true);
         this.status("Listening…");
       },
       (url, pending) => {
@@ -201,7 +205,34 @@ class Subscription {
       this.prepare,
       this.rate,
     );
-    if (this.localVoice) {
+    this.speech.muted = this.muted;
+    // Recent requests and replies. They give the transcript fixer context.
+    this.history = [];
+    if (this.localVoice && this.speechEngine === "moonshine") {
+      this.shortcuts ??= new LocalCommands();
+      this.request ??= fetch;
+      this.live = new LiveTranscript({
+        debugDir: this.voiceDebugDir,
+        transcribe: moonshine.transcribe,
+        // "names": free, instant app/site-name dictionary (default).
+        // "llm": correction by a ChatGPT model (slow, uses allowance).
+        fixer:
+          this.fixTranscripts === false
+            ? null
+            : this.fixTranscripts === "llm"
+              ? new TranscriptFixer({ Transport, ...this.fixerModel })
+              : moonshine.languageFor(this.language) === "ko"
+                ? new NameFixer()
+                : null,
+        context: () => this.history,
+        ...(this.fixWaitMs > 0 ? { finalWait: this.fixWaitMs } : {}),
+        onPartial: this.partial && ((text) => this.partial(text)),
+      });
+      this.speech.useStreamingTranscription(this.live, {
+        ...(this.endSilenceMs > 0 ? { endSilenceMs: this.endSilenceMs } : {}),
+        ...(this.resumeMs >= 0 ? { resumeMs: this.resumeMs } : {}),
+      });
+    } else if (this.localVoice) {
       this.shortcuts ??= new LocalCommands();
       this.request ??= fetch;
       this.speech.useLocalTranscription(
@@ -215,7 +246,7 @@ class Subscription {
   }
   async start() {
     if (!(await this.server.account()))
-      throw Error("Sign in with ChatGPT in Opensky Settings.");
+      throw Error("Sign in with ChatGPT in Otterly Settings.");
     const { data } = await this.server.request("model/list");
     const models = require("./providers").codexModels(data);
     const model = this.model
@@ -238,7 +269,10 @@ class Subscription {
       environments: [],
       baseInstructions:
         instructions +
-        " Only use the desktop function. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests.",
+        " Only use the desktop function. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests." +
+        (this.live
+          ? " Spoken requests arrive as text from an on-device speech recognizer and were corrected automatically. They can still contain misheard words: when a request seems odd, use the recognizer's raw output, the conversation and the screen to infer what was meant."
+          : ""),
       developerInstructions: this.preferences || null,
       dynamicTools: [
         {
@@ -253,6 +287,20 @@ class Subscription {
   }
   async voiceReady() {
     await this.ready;
+    if (this.live) {
+      await moonshine.load();
+      // Silero VAD decides when speech starts and ends. If it can't load,
+      // keep the loudness threshold.
+      if (this.useVad !== false && !this.speech.vad && this.rate === 16000)
+        await vad
+          .create({
+            start: this.vadThreshold > 0 ? this.vadThreshold : 0.5,
+            auto: this.vadAuto !== false,
+          })
+          .then((v) => this.speech.useVad(v))
+          .catch(() => {});
+      return;
+    }
     if (this.localVoice) return ready("whisper", this.request);
     if (!this.hasAudio)
       throw Error(
@@ -318,9 +366,29 @@ class Subscription {
     this.status("Thinking…");
     const hint = this.observe && (await this.observe(url));
     if (this.closed || g !== this.generation) return;
+    // Pass the recognizer's raw output along when the fixer changed it.
+    const heard =
+      this.live?.last &&
+      this.live.last.text === text &&
+      this.live.last.raw !== text
+        ? this.live.last.raw
+        : null;
+    if (text) {
+      this.history.push({ user: text });
+      if (this.history.length > 8) this.history.shift();
+    }
     const input = [
       { type: "image", url },
       ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
+      ...(heard
+        ? [
+            {
+              type: "text",
+              text: "Raw speech-recognizer output before correction: " + heard,
+              text_elements: [],
+            },
+          ]
+        : []),
       audio
         ? { type: "audio", url: audio }
         : { type: "text", text, text_elements: [] },
@@ -383,6 +451,7 @@ class Subscription {
         return;
       }
       active.pending = true;
+      this.speech.dropCarry?.();
       let result;
       try {
         result = await this.act(validate(steps));
@@ -431,6 +500,10 @@ class Subscription {
       this.current = null;
       if (p.turn?.status !== "completed")
         throw Error(p.turn?.error?.message || "ChatGPT request interrupted.");
+      this.speech.dropCarry?.();
+      const last = this.history.at(-1);
+      if (last && !last.assistant && active.reply)
+        last.assistant = active.reply.slice(0, 400);
       this.done(active.reply || "Done");
     }
   }
@@ -439,7 +512,9 @@ class Subscription {
       .request("turn/interrupt", { threadId: this.threadId, turnId })
       .catch(() => {});
   }
-  interrupt() {
+  interrupt(resumed = false) {
+    // A deliberate stop (Esc, Stop) must not merge into the next command.
+    if (!resumed) this.speech.dropCarry?.();
     this.generation++;
     this.voiceTurn?.abort();
     this.voiceTurn = null;
@@ -450,6 +525,7 @@ class Subscription {
   }
   close() {
     this.closed = true;
+    this.live?.close();
     this.generation++;
     this.voiceTurn?.abort();
     this.voiceTurn = null;

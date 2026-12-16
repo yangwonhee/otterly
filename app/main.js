@@ -17,6 +17,19 @@ const {
   Menu,
   Tray,
 } = require("electron");
+// Renamed from Opensky: keep using its settings, sign-in and models.
+if (typeof app.getPath === "function") {
+  const legacy = require("node:path").join(app.getPath("appData"), "Opensky");
+  // Only replace the default folder; tests and tools may set their own.
+  const current = app.getPath("userData");
+  if (
+    require("node:path").basename(current) !== "Opensky" &&
+    current ===
+      require("node:path").join(app.getPath("appData"), app.getName()) &&
+    require("node:fs").existsSync(legacy)
+  )
+    app.setPath("userData", legacy);
+}
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
 const waylandOnly = process.env.OPENSKY_WAYLAND_LOCAL === "1";
@@ -32,6 +45,8 @@ if (waylandOnly && !wayland) {
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { MenuBar } = require("./menubar");
+const { Chime } = require("./chime");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
@@ -49,6 +64,7 @@ const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
+const { Claude } = require("./claude");
 const { ready, discover, localSetup } = require("./local-services");
 const { Subscription, Server } = require("./codex");
 const { OpenRouter, catalog } = require("./openrouter");
@@ -62,6 +78,7 @@ const {
   saveConfig,
   codexModels,
   liveModels,
+  claudeModels,
   defaults,
 } = require("./providers");
 const { Updates } = require("./updates");
@@ -150,7 +167,7 @@ const shortcuts = new LocalCommands();
 const compositor = Boolean(driver.hypr || driver.gnome);
 if (compositor) app.commandLine.appendSwitch("ozone-platform", "x11");
 // Electron selects Wayland or X11 before running this file. Let the GNOME
-// relaunch pass the original environment to Opensky itself, once.
+// relaunch pass the original environment to Otterly itself, once.
 const relaunch =
   driver.gnome &&
   !process.argv.includes("--stop") &&
@@ -177,7 +194,31 @@ let config = {},
   startedAtLogin = false;
 const ui = (name, data) =>
   bar && !bar.isDestroyed() && bar.webContents.send("ui", name, data);
-const status = (text) => ui("status", text);
+const menubar = new MenuBar({
+  tray: () => tray,
+  tr: (text) => tr(text),
+  // With voiceDebug on, keep a log of commands, pauses and stops.
+  logFile: () =>
+    config?.voiceDebug && path.join(app.getPath("userData"), "status.log"),
+});
+const chime = new Chime({
+  dir: () => path.join(app.getPath("userData"), "sounds"),
+  enabled: () => config?.sounds !== false,
+});
+let chimedEpoch = -1;
+const status = (text) => {
+  ui("status", text);
+  menubar.status(text);
+  // 도: the command was taken and work started.
+  if (menubar.is(text, ["Looking…", "Thinking…"]) && chimedEpoch !== epoch) {
+    chimedEpoch = epoch;
+    chime.play("start");
+  }
+};
+const failure = (message) =>
+  /^(Paused|일시 중지)|failed|disconnected|interrupted|실패|중단|Cancelled/i.test(
+    message || "",
+  );
 const primary = () => screen.getPrimaryDisplay();
 // On GNOME the person picks which display to share.
 const shared = () => {
@@ -250,7 +291,7 @@ const numbers = new Numbers({
   hide: clearOverlay,
   click: (step) => act([step]),
   expire: () => {
-    if (!busy && !voice) globalShortcut.unregister("Escape");
+    if (!busy) globalShortcut.unregister("Escape");
     if (!busy) status(tr("Numbers hidden."));
   },
 });
@@ -286,7 +327,7 @@ const updates = new Updates({
   busy: () => busy || voice,
   beforeRestart: () => stop(),
   progress: (text) => {
-    tray?.setToolTip(text || (voice ? listeningTip() : "Opensky"));
+    tray?.setToolTip(text || (voice ? listeningTip() : "Otterly"));
     ui("updateProgress", text);
   },
 });
@@ -297,6 +338,24 @@ setupHandler("pointerMode", (_, mode) => {
   const next = { ...config, pointerMode: mode };
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
   config = next;
+});
+// First launch: the person picks the app's language before anything else.
+// It also becomes the language Otterly listens and answers in.
+const uiLanguages = {
+  ko: "ko",
+  en: "en",
+  "zh-Hans": "zh-Hans",
+  "zh-Hant": "zh-Hant",
+};
+setupHandler("chooseLanguage", (_, id) => {
+  if (!Object.hasOwn(uiLanguages, id)) throw Error("Unknown language.");
+  const next = { ...config, uiLanguage: id, language: uiLanguages[id] };
+  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  config = next;
+  locale = language(id);
+  // Rebuild the bar so every screen is in the new language.
+  setTimeout(() => bar && !bar.isDestroyed() && bar.webContents.reload(), 50);
+  return locale;
 });
 setupHandler("startAtLogin", (_, enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -329,6 +388,7 @@ function settings() {
     defaults,
     models: modelSettings(config, providerEnv),
     liveModels,
+    claudeModels,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
     language: languageCode(config.language),
@@ -346,6 +406,13 @@ function settings() {
     startedAtLogin,
     autoListen: !!config.autoListen,
     localVoice: !!config.localVoice,
+    vadThreshold: Number(config.vadThreshold) || 0.5,
+    vadAuto: config.vadAuto !== false,
+    mini: config.mini !== false,
+    uiLanguage: config.uiLanguage || null,
+    speechEngine: config.speechEngine === "whisper" ? "whisper" : "moonshine",
+    sounds: config.sounds !== false,
+    speechModelSize: config.speechModelSize === "base" ? "base" : "tiny",
     onboarded: !!config.onboarded,
     platform: process.platform,
     hypr: !!driver.hypr,
@@ -397,7 +464,7 @@ setupHandler("permissions", async (_, action) => {
     shell.openExternal("ms-settings:privacy-microphone");
   if (action === "help" && linux)
     shell.openExternal(
-      "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
+      "https://github.com/yangwonhee/otterly/blob/main/docs/linux.md",
     );
   return permissionState();
 });
@@ -409,9 +476,12 @@ setupHandler("testScreen", async () => {
 });
 const layout = new BarBounds();
 let showingSettings = false;
+let barWidth = null;
+// Whether the mini bar's text field is open (it folds when the bar blurs).
+let typingShown = false;
 function position(height) {
   const bounds = bar.getBounds();
-  const next = layout.fit(screen, bounds, height, showingSettings);
+  const next = layout.fit(screen, bounds, height, showingSettings, barWidth);
   if (Object.keys(next).some((key) => next[key] !== bounds[key]))
     bar.setBounds(next);
 }
@@ -429,6 +499,8 @@ async function show() {
   }
   bar.show();
   bar.focus();
+  // Opened by the shortcut: in mini mode, unfold the text field to type.
+  ui("expand");
   ui("focus");
   if (waylandOnly && previous?.error) status(tr(previous.error.message));
 }
@@ -484,16 +556,16 @@ function watchEscape() {
   if (!globalShortcut.isRegistered("Escape"))
     globalShortcut.register("Escape", () => {
       const now = Date.now();
+      // Mini bar: Esc only stops; the mic stays where it is.
       if (now - escapeTime < 1000) {
         stop();
-        bar.hide();
+        if (config?.mini === false) bar.hide();
       } else {
         stop();
         watchEscape();
         clearTimeout(escapeTimer);
         escapeTimer = setTimeout(() => {
-          if (!busy && !voice && !numbers.active)
-            globalShortcut.unregister("Escape");
+          if (!busy && !numbers.active) globalShortcut.unregister("Escape");
         }, 1050);
         status(tr("Paused · Esc again to close"));
       }
@@ -529,34 +601,41 @@ function stop(message = "") {
   closeLabelWorker();
   voice = busy = false;
   visibility?.restore();
-  tray?.setToolTip("Opensky");
+  tray?.setToolTip("Otterly");
   globalShortcut.unregister("Escape");
   ui("reset");
   status(message);
+  menubar.stopped(message);
+  if (message) chime.play("error");
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
-    ? tr("Opensky · Sharing screen and microphone")
-    : tr("Opensky · Listening");
+    ? tr("Otterly · Sharing screen and microphone")
+    : tr("Otterly · Listening");
 }
 function finish(message) {
+  menubar.log("done", message);
+  // 미 when done, a low 솔 when it paused or failed. Nothing for a turn that
+  // heard only noise.
+  if (message && message !== "Listening…")
+    chime.play(failure(message) ? "error" : "done");
   if (guard.unverified)
     message = tr("No visible change. Check the result before continuing.");
   guard.reset(numbers.active);
   visibility?.restore();
-  tray?.setToolTip(voice ? listeningTip() : "Opensky");
+  tray?.setToolTip(voice ? listeningTip() : "Otterly");
   disarm();
   busy = false;
   status(message);
   ui("busy", false);
+  if (!numbers.active) globalShortcut.unregister("Escape");
   if (!voice) {
-    if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
       live?.close();
       live = null;
-    }, 90000);
+    }, sessionIdleMs());
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -586,7 +665,13 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      // Moving the mouse while the model is thinking is harmless: the next
+      // action re-checks the pointer before it runs. Only pause for it when
+      // pauseOnMouse is "always". Clicking the bar doesn't pause either;
+      // typing still does.
+      const strict = config.pauseOnMouse === "always";
+      if ((strict && (moved(current) || bar.isFocused())) || driver.typing()) {
+        menubar.log("takeover", "while thinking: keyboard");
         live?.interrupt();
         finish(tr("Paused · You took control"));
       }
@@ -704,17 +789,25 @@ async function execute(steps, localOnly, resolveStep) {
   const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
     result = "";
+  // Unless pauseOnMouse is "always", moving the mouse between steps (for
+  // example after clicking Allow) is not taking control. Each step re-reads
+  // the pointer, and only movement during the step itself pauses.
+  const perStep = config.pauseOnMouse !== "always";
   const check = async (reviewed = false) => {
     if (token !== epoch) throw Error("Cancelled");
     const current = await cursor();
     if (reviewed) last = current;
     if (token !== epoch) throw Error("Cancelled");
-    if (
-      movedDuringAction(mode, last, current) ||
-      bar.isFocused() ||
-      driver.typing()
-    )
-      throw Error("Paused · You took control");
+    const reason = {
+      mouse: movedDuringAction(mode, last, current),
+      bar: bar.isFocused(),
+      keyboard: driver.typing(),
+    };
+    if (reason.mouse || reason.bar || reason.keyboard) {
+      const error = Error("Paused · You took control");
+      error.reason = { ...reason, last, current };
+      throw error;
+    }
     return current;
   };
   for (const [index, step] of steps.entries()) {
@@ -729,16 +822,20 @@ async function execute(steps, localOnly, resolveStep) {
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll";
+    // Where the pointer should be (the target of clicks that omit a position).
+    const expected = last;
+    if (perStep && index > 0) last = await cursor();
     let observed;
     if (!["label", "line", "box", "open", "record"].includes(a))
       observed = await check();
     status(tr(a.replaceAll("_", " ") + "…"));
+    if (!["label", "line", "box"].includes(a)) chime.play("step");
     // Approval may move the pointer. Preserve the original destination for
     // model clicks that omitted a position. Explicit built-in commands keep
     // their existing behavior, including the local scroll shortcut.
     if (!localOnly && a.includes("click") && s.x == null) {
-      const x = ((last.x - bounds.x) * 1000) / bounds.width,
-        y = ((last.y - bounds.y) * 1000) / bounds.height;
+      const x = ((expected.x - bounds.x) * 1000) / bounds.width,
+        y = ((expected.y - bounds.y) * 1000) / bounds.height;
       if (!(x >= 0 && y >= 0 && x < 1000 && y < 1000))
         throw Error("Pointer outside the primary display.");
       s = { ...s, x, y };
@@ -868,7 +965,7 @@ async function execute(steps, localOnly, resolveStep) {
       try {
         await driver.press(s.text);
       } finally {
-        if (sendEscape && token === epoch && (busy || voice)) watchEscape();
+        if (sendEscape && token === epoch && busy) watchEscape();
       }
     }
     if (a === "type" && driver.gnome && !(await driver.typable(s.text)))
@@ -906,6 +1003,13 @@ async function execute(steps, localOnly, resolveStep) {
   }
   return result;
 }
+// How long a text-mode session (and its conversation) survives between
+// commands. Upstream used 90 seconds, which made the model forget context.
+function sessionIdleMs() {
+  const minutes = Number(config.sessionIdleMinutes);
+  return (Number.isFinite(minutes) && minutes > 0 ? minutes : 30) * 60000;
+}
+const staleRetries = { epoch: -1, count: 0 };
 function configured() {
   return Boolean(config.provider || availableKey(config, providerEnv));
 }
@@ -945,12 +1049,13 @@ function connect() {
     trustedrouter: TrustedRouter,
     vercel: Vercel,
     deepseek: DeepSeek,
+    claude: Claude,
     custom: CustomGateway,
   }[mode];
   let settled;
   function prepare() {
     if (!reviewing() && visibility.park()) {
-      tray.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
+      tray.setToolTip(voice ? listeningTip() : tr("Otterly · Working"));
       settled = delay(55);
     }
   }
@@ -963,7 +1068,29 @@ function connect() {
     speed: config.speed,
     selected: (model) => ui("model", model),
     audioEnabled: !!config.routerAudio,
-    localVoice: mode === "chatgpt" && !!config.localVoice,
+    // Claude takes no audio: it always hears through on-device recognition,
+    // Moonshine unless Whisper is chosen explicitly.
+    localVoice:
+      mode === "claude" || (mode === "chatgpt" && !!config.localVoice),
+    // On-device voice is Moonshine unless Whisper is chosen explicitly.
+    speechEngine: config.speechEngine === "whisper" ? "whisper" : "moonshine",
+    fixTranscripts:
+      config.fixTranscripts === false || config.fixTranscripts === "llm"
+        ? config.fixTranscripts
+        : "names",
+    fixerModel: config.fixerModel,
+    fixWaitMs: Number(config.fixWaitMs) || 0,
+    useVad: config.vad !== false,
+    vadThreshold: Number(config.vadThreshold) || 0.5,
+    vadAuto: config.vadAuto !== false,
+    endSilenceMs: Number(config.endSilenceMs) || 0,
+    resumeMs:
+      Number.isFinite(Number(config.resumeMs)) && config.resumeMs !== undefined
+        ? Number(config.resumeMs)
+        : -1,
+    ...(config.voiceDebug
+      ? { voiceDebugDir: path.join(app.getPath("userData"), "voice-debug") }
+      : {}),
     language: languageCode(config.language),
     preferences: [languageInstructions(config.language), config.preferences]
       .filter(Boolean)
@@ -975,14 +1102,43 @@ function connect() {
     observe: (frame, share = true) =>
       guard.observe(frame, share && config.shareControls === true),
     point: (text) => guard.point(text, config.language),
-    partial: (text) => ui("partial", text),
+    muted: () => chime.ringing(),
+    partial: (text) => {
+      ui("partial", text);
+      menubar.heard(text);
+    },
     numbers: (text) => {
       const command = numberCommand(text, numbers.active, config.language);
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
-    act: (steps, localOnly) =>
-      act(steps, !!localOnly && !steps.some((s) => needsReview(s))),
+    act: async (steps, localOnly) => {
+      try {
+        return await act(
+          steps,
+          !!localOnly && !steps.some((s) => needsReview(s)),
+        );
+      } catch (e) {
+        // The screen moved on since the model's screenshot (a page still
+        // loading, an app opening). Nothing was clicked. Instead of ending the
+        // session, let the model look at a fresh screenshot and retry.
+        // Mouse or keyboard input during an action: stop acting, but keep the
+        // conversation instead of ending the session.
+        if (!localOnly && /You took control/.test(e?.message || "")) {
+          menubar.log(
+            "takeover",
+            JSON.stringify({ step: steps.map((s) => s.action), ...e.reason }),
+          );
+          return "Stopped: mouse or keyboard input was detected during this action, so it and the rest of the batch did not run. Do not take further actions now. Briefly tell the user what was done and that you stopped, then wait for their next request.";
+        }
+        if (localOnly || !/The target changed/.test(e?.message || "")) throw e;
+        if (staleRetries.epoch !== epoch)
+          Object.assign(staleRetries, { epoch, count: 0 });
+        if (++staleRetries.count > 3) throw e;
+        menubar.log("retry", e.message);
+        return "Not done: the screen changed after your screenshot (for example a page was still loading), so this action and the rest of the batch did not run. Look at the new screenshot and try again.";
+      }
+    },
     done: finish,
     preview: () => visibility?.restore(),
     error: (message) => {
@@ -1022,7 +1178,7 @@ setupHandler("localModels", (_, id) => discover(id));
 setupHandler("localSetup", () => localSetup());
 setupHandler("localGuide", () =>
   shell.openExternal(
-    "https://github.com/saadkamal/opensky/blob/main/docs/local.md",
+    "https://github.com/yangwonhee/otterly/blob/main/docs/local.md",
   ),
 );
 setupHandler("getKey", (_, id) => {
@@ -1032,6 +1188,8 @@ setupHandler("getKey", (_, id) => {
     );
   if (id === "deepseek")
     return shell.openExternal("https://platform.deepseek.com/api_keys");
+  if (id === "claude")
+    return shell.openExternal("https://platform.claude.com/settings/keys");
   if (id === "gemini")
     return shell.openExternal("https://aistudio.google.com/apikey");
   if (id === "routerlive" || id === "openrouter")
@@ -1053,7 +1211,7 @@ setupHandler("save", (_, prefs) => {
   stop();
   return settings();
 });
-ipcMain.on("resize", (event, height, settings) => {
+ipcMain.on("resize", (event, height, settings, width) => {
   if (
     !bar ||
     bar.isDestroyed() ||
@@ -1063,9 +1221,27 @@ ipcMain.on("resize", (event, height, settings) => {
   )
     return;
   showingSettings = settings;
+  // Mini mode sizes the window to its content (the mic, or the reply bubble).
+  barWidth = Number.isFinite(width) && width >= 48 ? Math.ceil(width) : null;
   position(height);
 });
 ipcMain.on("stop", () => stop());
+// Mini bar: dragging the mic moves the window (phase "start" | "move").
+let dragOrigin = null;
+ipcMain.on("drag", (event, phase, dx, dy) => {
+  if (!bar || bar.isDestroyed() || event.sender !== bar.webContents) return;
+  if (phase === "start") dragOrigin = bar.getPosition();
+  else if (
+    phase === "move" &&
+    dragOrigin &&
+    Number.isFinite(dx) &&
+    Number.isFinite(dy)
+  )
+    bar.setPosition(
+      Math.round(dragOrigin[0] + dx),
+      Math.round(dragOrigin[1] + dy),
+    );
+});
 ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();
 });
@@ -1088,11 +1264,23 @@ ipcMain.handle("voice", async (_, automatic = false) => {
       "deepseek",
       "custom",
     ].includes(provider()) ||
-      (provider() === "chatgpt" && config.localVoice)) &&
+      (["chatgpt", "claude"].includes(provider()) &&
+        (provider() === "claude" || config.localVoice) &&
+        config.speechEngine === "whisper")) &&
     !whisperLanguage(config.language)
   )
     throw Error(
       "Whisper cannot transcribe this language. Use text or change your connection or language.",
+    );
+  const onDevice =
+    provider() === "claude" || (provider() === "chatgpt" && config.localVoice);
+  if (
+    onDevice &&
+    config.speechEngine !== "whisper" &&
+    !require("./moonshine").supports(config.language)
+  )
+    throw Error(
+      "Moonshine can't hear this language. Choose English, Korean, Japanese, Chinese, Arabic or French, or turn off on-device voice.",
     );
   if (provider() === "api" && !apiKey())
     throw Error("Add an OpenAI API key in Settings first.");
@@ -1123,7 +1311,9 @@ ipcMain.handle("voice", async (_, automatic = false) => {
             ? tr("Preparing OpenRouter…")
             : provider() === "minicpm"
               ? tr("Loading MiniCPM Live…")
-              : tr("Checking local Whisper…"),
+              : config.speechEngine !== "whisper"
+                ? tr("Loading Moonshine…")
+                : tr("Checking local Whisper…"),
     );
     await client.voiceReady();
   }
@@ -1136,9 +1326,12 @@ ipcMain.handle("voice", async (_, automatic = false) => {
   }
   if (requested !== epoch) return;
   voice = true;
+  menubar.set("🎙");
   ui("busy", false);
   tray.setToolTip(listeningTip());
-  watchEscape();
+  // Listening alone must not take Esc from other apps (Chrome, editors…).
+  // Esc is captured only while Otterly is working.
+  if (!numbers.active) globalShortcut.unregister("Escape");
   status(tr("Listening…"));
   return { capture: !compositor, rate: client.rate || 24000 };
 });
@@ -1173,7 +1366,7 @@ ipcMain.on("warm", () => {
         candidate.close();
         live = null;
       }
-    }, 90000);
+    }, sessionIdleMs());
   } catch (e) {
     if (/Codex CLI/.test(e.message)) ui("reconnect");
   }
@@ -1213,7 +1406,7 @@ async function waylandCommand(event, input) {
       else mark(step);
     } else {
       if (previous?.error) throw previous.error;
-      if (!previous) throw Error("Focus a window before opening Opensky.");
+      if (!previous) throw Error("Focus a window before opening Otterly.");
       await wayland.send(step, previous, guard.signal, () => {
         if (!bar.isFocused() || !previous)
           throw Error("Paused · The target changed. Ask again.");
@@ -1247,6 +1440,7 @@ async function waitInputRelease(token) {
 }
 ipcMain.on("command", async (event, input) => {
   if (!input.trim()) return;
+  menubar.typed(input);
   if (waylandOnly) return waylandCommand(event, input);
   const command = numberCommand(input, numbers.active, config.language);
   if (command === undefined) numbers.clear();
@@ -1383,6 +1577,16 @@ else
     startedAtLogin = login.launchedAtLogin();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
+    require("./moonshine").configure({
+      cacheDir: path.join(app.getPath("userData"), "models"),
+      // The model follows the language setting; "auto" uses the OS language.
+      language: () => config?.language,
+      systemLanguage: app.getPreferredSystemLanguages()[0] || app.getLocale(),
+      size: () => (config?.speechModelSize === "base" ? "base" : "tiny"),
+    });
+    require("./vad").configure({
+      cacheDir: path.join(app.getPath("userData"), "models"),
+    });
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {
@@ -1409,6 +1613,8 @@ else
         console.warn("Could not read preferences. Using defaults.");
       }
     }
+    // The language picked on first launch wins over the OS language.
+    if (config.uiLanguage) locale = language(config.uiLanguage);
     session.defaultSession.setDisplayMediaRequestHandler(
       async (req, callback) => {
         if (waylandOnly || req.frame !== bar.webContents.mainFrame)
@@ -1451,6 +1657,7 @@ else
       ...(mac ? { type: "panel" } : type),
     });
     visibility = new Visibility(bar);
+    bar.on("blur", () => (typingShown = false));
     if (waylandOnly)
       bar.on("blur", () => {
         previous = undefined;
@@ -1461,7 +1668,12 @@ else
         previous = driver.active();
       });
     const toggle = () => {
-      if (bar.isFocused()) {
+      // Mini bar: the first press while it has focus opens the text field.
+      if (bar.isFocused() && config?.mini !== false && !typingShown) {
+        typingShown = true;
+        ui("expand");
+        ui("focus");
+      } else if (bar.isFocused()) {
         stop();
         bar.hide();
       } else show();
@@ -1476,15 +1688,20 @@ else
           : globalShortcut.register("Alt+Space", toggle)
             ? "Alt + Space"
             : tr("Tray only");
+    // macOS: a monochrome otter template icon that follows the menu bar color.
     tray = new Tray(
-      nativeImage
-        .createFromPath(path.join(__dirname, "../assets/tray.png"))
-        .resize({ width: 18, height: 18 }),
+      process.platform === "darwin"
+        ? path.join(__dirname, "../assets/trayTemplate.png")
+        : nativeImage
+            .createFromPath(path.join(__dirname, "../assets/tray.png"))
+            .resize({ width: 18, height: 18 }),
     );
-    tray.setToolTip("Opensky");
+    if (process.platform === "darwin" && !app.isPackaged)
+      app.dock?.setIcon(path.join(__dirname, "../assets/icon.png"));
+    tray.setToolTip("Otterly");
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: tr("Show Opensky"), click: show },
+        { label: tr("Show Otterly"), click: show },
         { label: tr("Stop"), click: () => stop() },
         {
           label: tr("Check for Updates…"),
@@ -1492,7 +1709,7 @@ else
           click: () => updates.check(),
         },
         { type: "separator" },
-        { label: tr("Quit Opensky"), click: () => app.quit() },
+        { label: tr("Quit Otterly"), click: () => app.quit() },
       ]),
     );
     tray.on("click", show);

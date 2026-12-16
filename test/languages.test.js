@@ -115,8 +115,8 @@ test("Chinese commands accept either script without changing examples or matchin
   assert.equal(local("向下滚动", "ja"), undefined);
   assert.equal(local("向下捲動", "yue"), undefined);
   const examples = (id) => languageCatalog().find((l) => l.id === id).examples;
-  assert.equal(examples("zh-Hans")[0], "向下滚动");
-  assert.equal(examples("zh-Hant")[0], "向下捲動");
+  assert.ok(examples("zh-Hans").includes("向下滚动"));
+  assert.ok(examples("zh-Hant").includes("向下捲動"));
 });
 
 test("Whisper receives the correct token and keeps original scripts", async () => {

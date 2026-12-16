@@ -7,6 +7,7 @@ const names = {
   trustedrouter: "TrustedRouter",
   vercel: "Vercel AI Gateway",
   deepseek: "DeepSeek",
+  claude: "Claude",
   custom: "OpenAI-compatible API",
   ollama: "Ollama",
   studio: "MonstarX Studio",
@@ -24,6 +25,8 @@ const descriptions = {
     "Gemini 4 Neon Fast uses Vercel’s higher-priced Fast tier. Vercel and the model provider receive prompts and screenshots on demand. Voice uses local Whisper.",
   deepseek:
     "DeepSeek receives prompts and screenshots on demand. Thinking is off for faster, steadier clicks. Voice uses local Whisper.",
+  claude:
+    "Anthropic receives prompts and screenshots on demand. Moonshine hears you on this computer; only the text goes to Claude. Leave the key blank to use ANTHROPIC_API_KEY or `ant auth login`.",
   custom:
     "Choose a model that accepts images and tool calls. Your server receives prompts and screenshots on demand. Whisper keeps microphone audio on this computer.",
   openrouter:
@@ -50,7 +53,20 @@ const tested = new Set();
 const selected = () => $("provider").value;
 const modelId = () =>
   $("model").hidden ? $("modelList").value : $("model").value.trim();
-const chatWhisper = () => selected() === "chatgpt" && $("localVoice").checked;
+// On-device voice is Moonshine unless Whisper was chosen in preferences.json.
+const moonshineLanguages = new Set(["en", "ko", "ja", "zh", "ar", "fr"]);
+const onDevice = () =>
+  selected() === "claude" ||
+  (selected() === "chatgpt" && $("localVoice").checked);
+const chatMoonshine = () => onDevice() && prefs.speechEngine !== "whisper";
+const moonshineHears = () => {
+  const id = $("language").value;
+  return id === "auto" || moonshineLanguages.has(String(id).split("-")[0]);
+};
+const chatWhisper = () =>
+  selected() === "chatgpt" &&
+  $("localVoice").checked &&
+  prefs.speechEngine === "whisper";
 const gatewayProviders = ["trustedrouter", "vercel", "deepseek", "custom"];
 const usesWhisper = () =>
   chatWhisper() ||
@@ -60,11 +76,14 @@ const languageEntry = () =>
 const speechBlocked = () => usesWhisper() && languageEntry()?.whisper === false;
 const canSpeak = () =>
   !speechBlocked() &&
-  (chatWhisper()
-    ? localSpeech && choices.some((m) => m.id === modelId())
-    : choices.some((m) => m.id === modelId() && m.audio) ||
-      selected() === "api" ||
-      (["ollama", ...gatewayProviders].includes(selected()) && localSpeech));
+  (chatMoonshine()
+    ? moonshineHears() &&
+      (selected() === "claude" || choices.some((m) => m.id === modelId()))
+    : chatWhisper()
+      ? localSpeech && choices.some((m) => m.id === modelId())
+      : choices.some((m) => m.id === modelId() && m.audio) ||
+        selected() === "api" ||
+        (["ollama", ...gatewayProviders].includes(selected()) && localSpeech));
 
 let languageNames;
 function loadLanguages() {
@@ -191,7 +210,7 @@ let customRoot = "";
 function updateCustomRoot() {
   const cred = prefs.credentials.custom;
   let root = "";
-  let hint = tr("Use HTTPS or a local server. Opensky adds /chat/completions.");
+  let hint = tr("Use HTTPS or a local server. Otterly adds /chat/completions.");
   try {
     root = normalizeBaseUrl($("baseUrl").value);
   } catch (error) {
@@ -245,30 +264,34 @@ function refreshVoice() {
       )
     : selected() === "minicpm"
       ? tr(
-          "Starts streaming mic audio and screen images to the local MiniCPM server when Opensky opens.",
+          "Starts streaming mic audio and screen images to the local MiniCPM server when Otterly opens.",
         )
       : usesWhisper()
         ? tr(
             "Starts the microphone on launch. Whisper transcribes speech locally. Your selected vision model gets text and screen images as needed.",
           )
-        : live
+        : selected() === "claude"
           ? tr(
-              "Opening Opensky will stream your mic and primary screen to {provider} until you stop. API charges may apply.",
-              {
-                provider:
-                  selected() === "gemini"
-                    ? "Google"
-                    : tr("OpenRouter and Google"),
-              },
+              "Starts the microphone on launch. Moonshine transcribes speech on this computer. Claude gets text and screen images as needed.",
             )
-          : selected() === "api"
+          : live
             ? tr(
-                "Starts streaming microphone audio to OpenAI when Opensky opens.",
+                "Opening Otterly will stream your mic and primary screen to {provider} until you stop. API charges may apply.",
+                {
+                  provider:
+                    selected() === "gemini"
+                      ? "Google"
+                      : tr("OpenRouter and Google"),
+                },
               )
-            : tr(
-                "Starts the microphone when Opensky opens. Spoken commands and screen images go to {provider}.",
-                { provider: names[selected()] },
-              );
+            : selected() === "api"
+              ? tr(
+                  "Starts streaming microphone audio to OpenAI when Otterly opens.",
+                )
+              : tr(
+                  "Starts the microphone when Otterly opens. Spoken commands and screen images go to {provider}.",
+                  { provider: names[selected()] },
+                );
   buttons();
 }
 function populate(list, custom = false, saved = prefs.models[selected()]) {
@@ -332,8 +355,12 @@ async function checkChatSpeech() {
     : tr("Text only · Start Whisper to use voice");
   refreshVoice();
 }
+$("vadThreshold").oninput = () => {
+  $("vadValue").textContent = Number($("vadThreshold").value).toFixed(2);
+};
 $("localVoice").onchange = () => {
   $("autoListen").checked = false;
+  $("vadPanel").hidden = selected() !== "claude" && !$("localVoice").checked;
   return checkChatSpeech();
 };
 async function loadProvider(login = false, detect = false, refresh = false) {
@@ -346,7 +373,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     $("autoListen").checked =
       prefs.provider === id &&
       prefs.autoListen &&
-      (id !== "chatgpt" || chatWhisper() === !!prefs.localVoice);
+      (id !== "chatgpt" || $("localVoice").checked === !!prefs.localVoice);
   $("controlOptions").hidden = id === "minicpm" || prefs.hypr || prefs.gnome;
   if (!refresh)
     $("shareControls").checked = prefs.provider === id && !!prefs.shareControls;
@@ -364,7 +391,11 @@ async function loadProvider(login = false, detect = false, refresh = false) {
   $("customBase").hidden = id !== "custom";
   $("api").hidden = !cred;
   $("plan").hidden = id !== "chatgpt";
-  $("chatVoice").hidden = id !== "chatgpt";
+  $("chatVoice").hidden = id !== "chatgpt" && id !== "claude";
+  // Claude always hears on this computer; the checkbox is ChatGPT's choice.
+  $("localVoice").closest("label").hidden = id === "claude";
+  $("chatVoiceDetail").hidden = id === "claude";
+  $("vadPanel").hidden = id !== "claude" && !$("localVoice").checked;
   $("localPanel").hidden = !localProviders.includes(id) && !usesWhisper();
   localSpeech = false;
   $("notice").textContent = tr(descriptions[id]);
@@ -375,7 +406,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     : tr("Checking ChatGPT…");
   if (cred)
     $("keyLabel").textContent =
-      id === "custom"
+      id === "custom" || id === "claude"
         ? tr("API key (optional)")
         : tr("{provider} API key", { provider: names[id] });
   if (cred && id !== "custom" && !refresh) {
@@ -392,11 +423,18 @@ async function loadProvider(login = false, detect = false, refresh = false) {
               ? "sk-or-…"
               : id === "trustedrouter"
                 ? "sk-tr-v1-…"
-                : "sk-…";
+                : id === "claude"
+                  ? "sk-ant-…"
+                  : "sk-…";
     $("remove").hidden = !cred.saved || !!cred.env;
   }
   if (prefs.liveModels[id]) {
     populate(prefs.liveModels[id].map((id) => ({ id, audio: true })));
+    return;
+  }
+  if (id === "claude") {
+    // Voice works with every model: Moonshine transcribes on this computer.
+    populate(prefs.claudeModels.map((id) => ({ id, audio: true })));
     return;
   }
   if (id === "api") {
@@ -614,7 +652,7 @@ async function checkPermission(name) {
         error: message(e),
       }) +
         (prefs.platform === "darwin"
-          ? tr(" After granting access, quit and reopen Opensky.")
+          ? tr(" After granting access, quit and reopen Otterly.")
           : ""),
     );
   }
@@ -683,14 +721,14 @@ async function openSettings(saved, reconnect = false) {
   tested.clear();
   first = !prefs.onboarded;
   $("title").textContent = first
-    ? tr("Welcome to Opensky")
-    : tr("Opensky settings");
+    ? tr("Welcome to Otterly")
+    : tr("Otterly settings");
   $("subtitle").textContent = first
     ? tr("Choose a connection, then check access.")
     : tr("Manage your connection and desktop access.");
   $("command").hidden = $("identity").hidden = true;
   $("settings").hidden = false;
-  $("quit").textContent = tr("Quit Opensky");
+  $("quit").textContent = tr("Quit Otterly");
   $("shortcut").textContent = prefs.shortcut;
   $("startAtLogin").checked = !!prefs.startAtLogin;
   $("startAtLogin").disabled =
@@ -699,11 +737,17 @@ async function openSettings(saved, reconnect = false) {
   $("loginError").hidden = !prefs.startAtLoginError;
   $("loginError").textContent = prefs.startAtLoginError || "";
   $("pointerMode").value = prefs.pointerMode;
-  $("appVersion").textContent = "Opensky " + prefs.version;
+  $("appVersion").textContent = "Otterly " + prefs.version;
   $("updateRow").hidden = !prefs.packaged;
   $("automaticUpdates").checked = prefs.automaticUpdates;
   $("provider").value = prefs.provider;
   $("localVoice").checked = !!prefs.localVoice;
+  $("vadAuto").checked = prefs.vadAuto !== false;
+  $("vadPanel").hidden = prefs.provider !== "claude" && !prefs.localVoice;
+  $("mini").checked = prefs.mini !== false;
+  $("sounds").checked = prefs.sounds !== false;
+  $("vadThreshold").value = prefs.vadThreshold ?? 0.5;
+  $("vadValue").textContent = Number($("vadThreshold").value).toFixed(2);
   loadLanguages();
   $("preferences").value = prefs.preferences;
   $("slow").checked = prefs.slow;
@@ -722,6 +766,7 @@ async function save(listen) {
   const cred = prefs.credentials[id];
   if (
     id !== "custom" &&
+    id !== "claude" &&
     cred &&
     !cred.env &&
     !cred.saved &&
@@ -771,7 +816,12 @@ async function save(listen) {
       baseUrl: id === "custom" ? customRoot : undefined,
       language: $("language").value,
       speed: $("speed").value,
-      localVoice: chatWhisper(),
+      localVoice: selected() === "chatgpt" && $("localVoice").checked,
+      vadAuto: $("vadAuto").checked,
+      mini: $("mini").checked,
+      speechModelSize: $("speechModelSize").value,
+      sounds: $("sounds").checked,
+      vadThreshold: Number($("vadThreshold").value),
       key: cred ? $("key").value.trim() : "",
       remove,
       preferences: $("preferences").value,
@@ -784,6 +834,7 @@ async function save(listen) {
     $("reviewMode").value = prefs.reviewMode;
     closeSettings();
     displayModel(id, prefs.models[id]);
+    startTour();
     if (start) await beginVoice();
     else if (id === "chatgpt") sky.send("warm");
   } catch (e) {
@@ -814,9 +865,12 @@ sky
     }
     if (!saved.onboarded) {
       await openSettings(saved);
+      // Language first: everything after it, the tour too, uses it.
+      if (!saved.uiLanguage) showLanguagePage();
       return;
     }
     displayModel(saved.provider, saved.models[saved.provider]);
+    startTour();
     // A login launch stays quiet: no microphone, screen or Codex process until
     // the bar is opened and the person asks.
     if (saved.startedAtLogin) return;
@@ -871,3 +925,37 @@ $("automaticUpdates").onchange = async () => {
     toggle.disabled = false;
   }
 };
+
+function showLanguagePage() {
+  for (const id of [
+    "guidePage",
+    "connectionPage",
+    "permissionPage",
+    "optionsPage",
+  ])
+    $(id).hidden = true;
+  document.querySelector("#settings nav").hidden = true;
+  document.querySelector("#settings footer").hidden = true;
+  $("languagePage").hidden = false;
+}
+for (const button of document.querySelectorAll?.("[data-ui-language]") || [])
+  button.onclick = async () => {
+    try {
+      // The app reloads this window in the new language.
+      await sky.invoke("chooseLanguage", button.dataset.uiLanguage);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+// macOS-style grouped list: everything under a pane title sits in one inset
+// group. Moving nodes keeps their ids, handlers and hidden state.
+for (const id of ["connectionPage", "permissionPage", "optionsPage"]) {
+  const page = $(id);
+  if (!page?.querySelector) continue;
+  const group = document.createElement("div");
+  group.className = "group";
+  for (const node of [...page.childNodes])
+    if (!node.classList?.contains("paneTitle")) group.append(node);
+  page.append(group);
+}

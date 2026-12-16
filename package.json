@@ -1,6 +1,6 @@
 {
   "name": "opensky",
-  "productName": "Opensky",
+  "productName": "Otterly",
   "version": "0.7.0",
   "private": true,
   "description": "Control your desktop by voice or text",
@@ -29,7 +29,7 @@
     "costs": "node scripts/costs.js"
   },
   "build": {
-    "appId": "app.opensky.desktop",
+    "appId": "app.otterly.desktop",
     "files": [
       "app/**",
       "assets/**",
@@ -38,7 +38,7 @@
     "npmRebuild": false,
     "publish": {
       "provider": "generic",
-      "url": "https://github.com/saadkamal/opensky/releases/latest/download/",
+      "url": "https://github.com/yangwonhee/otterly/releases/latest/download/",
       "publisherName": [
         "Monstar Lab Pte Ltd"
       ]
@@ -55,7 +55,7 @@
         "\\.(pak|bin|dat|car|asar|icns)$"
       ],
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Opensky listens while voice control is active."
+        "NSMicrophoneUsageDescription": "Otterly listens while voice control is active."
       },
       "files": [
         "app/**",
@@ -102,7 +102,7 @@
         "assets/icon.png"
       ]
     },
-    "artifactName": "Opensky-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Otterly-${version}-${os}-${arch}.${ext}",
     "extraResources": [
       "LICENSE"
     ],
@@ -114,7 +114,7 @@
       "oneClick": true,
       "perMachine": false,
       "packElevateHelper": false,
-      "artifactName": "Opensky-${version}-win-${arch}-Setup.exe"
+      "artifactName": "Otterly-${version}-win-${arch}-Setup.exe"
     }
   },
   "devDependencies": {
@@ -126,6 +126,8 @@
     "prettier": "^3.10.3"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@huggingface/transformers": "^4.3.2",
     "@tesseract.js-data/eng": "1.0.0",
     "electron-updater": "6.8.11",
     "koffi": "^3.5.0",
@@ -135,11 +137,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/saadkamal/opensky.git"
+    "url": "git+https://github.com/yangwonhee/otterly.git"
   },
-  "homepage": "https://github.com/saadkamal/opensky",
+  "homepage": "https://github.com/yangwonhee/otterly",
   "bugs": {
-    "url": "https://github.com/saadkamal/opensky/issues"
+    "url": "https://github.com/yangwonhee/otterly/issues"
   },
   "engines": {
     "node": ">=22.13.0"

@@ -6,6 +6,7 @@ const names = {
   api: "OpenAI",
   vercel: "Vercel AI Gateway",
   deepseek: "DeepSeek",
+  claude: "Anthropic",
   custom: "OpenAI-compatible API",
   openrouter: "OpenRouter",
   trustedrouter: "TrustedRouter",
@@ -16,6 +17,7 @@ const slots = {
   api: "secret",
   vercel: "gatewaySecret",
   deepseek: "deepseekSecret",
+  claude: "anthropicSecret",
   custom: "customSecret",
   openrouter: "routerSecret",
   trustedrouter: "trustedRouterSecret",
@@ -26,6 +28,7 @@ const variables = {
   api: "OPENAI_API_KEY",
   vercel: "AI_GATEWAY_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
+  claude: "ANTHROPIC_API_KEY",
   custom: "OPENSKY_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   trustedrouter: "TRUSTEDROUTER_API_KEY",
@@ -51,10 +54,17 @@ const liveModels = {
   gemini: ["gemini-4-live", "gemini-3.8-live"],
   routerlive: ["google/gemini-3.8-live"],
 };
+// Claude models offered in Settings. The first is the default.
+const claudeModels = [
+  "claude-opus-5-5",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
+];
 const defaults = {
   api: "gpt-realtime-2.1",
   vercel: "google/gemini-4-neon-fast",
   deepseek: "deepseek-flash",
+  claude: claudeModels[0],
   custom: "",
   openrouter: "google/gemini-4-neon",
   trustedrouter: "anthropic/claude-haiku-5.5",
@@ -132,6 +142,7 @@ function validModel(id, model) {
   if (typeof model !== "string") return false;
   if (id === "studio") return studioId(model);
   if (id === "minicpm") return model === defaults.minicpm;
+  if (id === "claude") return claudeModels.includes(model);
   // A custom ID is sent as a JSON string. Gateways can use names like @org/model+vision.
   if (id === "custom")
     return !!model.trim() && /^[^\p{Cc}]{1,256}$/u.test(model);
@@ -167,6 +178,21 @@ function saveConfig(config, prefs, storage, env = process.env) {
       id === "chatgpt" && typeof prefs.localVoice === "boolean"
         ? prefs.localVoice
         : !!config.localVoice,
+    // Speech detection: base threshold 0.2–0.85, adapted to the room if auto.
+    vadThreshold:
+      Number.isFinite(prefs.vadThreshold) &&
+      prefs.vadThreshold >= 0.2 &&
+      prefs.vadThreshold <= 0.85
+        ? prefs.vadThreshold
+        : config.vadThreshold,
+    vadAuto:
+      typeof prefs.vadAuto === "boolean" ? prefs.vadAuto : config.vadAuto,
+    speechModelSize: ["tiny", "base"].includes(prefs.speechModelSize)
+      ? prefs.speechModelSize
+      : config.speechModelSize,
+    // Mini bar (mic only) and step chimes.
+    mini: typeof prefs.mini === "boolean" ? prefs.mini : config.mini,
+    sounds: typeof prefs.sounds === "boolean" ? prefs.sounds : config.sounds,
     speed:
       id === "chatgpt"
         ? ["priority", "ultrafast"].includes(prefs.speed)
@@ -213,6 +239,10 @@ function saveConfig(config, prefs, storage, env = process.env) {
         key.startsWith("sk-proj-")
       )
         throw Error("Choose OpenAI API · Realtime for this key.");
+      if (id !== "claude" && id !== "custom" && key.startsWith("sk-ant-"))
+        throw Error("Choose Claude for this key.");
+      if (id === "claude" && !key.startsWith("sk-ant-"))
+        throw Error("Use an Anthropic API key beginning with sk-ant-.");
       if (slot === "routerSecret" && !key.startsWith("sk-or-"))
         throw Error("Use an OpenRouter key beginning with sk-or-.");
       if (id === "gemini" && key.startsWith("sk-"))
@@ -235,7 +265,14 @@ function saveConfig(config, prefs, storage, env = process.env) {
       const secret = id === "custom" ? next.customBaseUrl + "\n" + key : key;
       next[slot] = storage.encryptString(secret).toString("base64");
     }
-    if (id !== "custom" && !env[variables[id]] && !next[slot] && !remove)
+    // Claude can also use the `ant auth login` profile, so a key is optional.
+    if (
+      id !== "custom" &&
+      id !== "claude" &&
+      !env[variables[id]] &&
+      !next[slot] &&
+      !remove
+    )
       throw Error("Enter your " + names[id] + " API key.");
     if (remove && !key) next.autoListen = false;
   }
@@ -284,6 +321,7 @@ module.exports = {
   codexModels,
   routerModels,
   liveModels,
+  claudeModels,
   defaults,
   reviewModes,
 };

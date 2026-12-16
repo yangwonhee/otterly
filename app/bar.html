@@ -6,23 +6,23 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'"
     />
-    <title>Opensky</title>
+    <title>Otterly</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <main>
       <form id="command">
         <img
-          src="../assets/icon.svg"
+          src="../assets/otter/idle.png"
           width="26"
-          alt="Opensky"
-          title="Drag to move Opensky"
+          alt="Otterly"
+          title="Drag to move Otterly"
         />
         <div id="entry">
           <input
             id="prompt"
             dir="auto"
-            placeholder="Ask Opensky…"
+            placeholder="Ask Otterly…"
             autocomplete="off"
             aria-label="Command"
           />
@@ -31,6 +31,14 @@
             ><span id="state" role="status"></span>
           </div>
         </div>
+        <button
+          type="button"
+          id="chats"
+          title="Conversation"
+          aria-label="Conversation"
+        >
+          <img src="../assets/otter/idle.png" width="26" height="26" alt="" />
+        </button>
         <button type="button" id="gear" title="Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24">
             <path d="M4 7h7m4 0h5M4 17h3m4 0h9" />
@@ -38,6 +46,14 @@
             <circle cx="9" cy="17" r="2.5" />
           </svg>
         </button>
+        <img
+          id="otter"
+          src="../assets/otter/work-0.png"
+          width="32"
+          height="32"
+          alt=""
+          hidden
+        />
         <button id="stop" type="button" hidden title="Stop" aria-label="Stop">
           <svg viewBox="0 0 24 24">
             <rect
@@ -52,32 +68,100 @@
         </button>
         <button id="go" title="Start voice" aria-label="Start voice">
           <svg class="mic" viewBox="0 0 24 24">
-            <rect x="9" y="3" width="6" height="12" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
+            <!-- Mic with two small otter ears. -->
+            <circle
+              cx="9.4"
+              cy="4.6"
+              r="1.5"
+              fill="currentColor"
+              stroke="none"
+            />
+            <circle
+              cx="14.6"
+              cy="4.6"
+              r="1.5"
+              fill="currentColor"
+              stroke="none"
+            />
+            <rect x="9" y="5" width="6" height="10" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3 0h6" /></svg
           ><svg class="arrow" viewBox="0 0 24 24">
             <path d="M12 20V4m-7 7 7-7 7 7" /></svg
           ><span class="waves"><i></i><i></i><i></i><i></i><i></i></span>
         </button>
       </form>
       <div id="approval" role="status" hidden>Waiting for approval</div>
+      <section id="tour" role="dialog" aria-live="polite" hidden>
+        <img
+          id="tourArt"
+          src="../assets/otter/idle.png"
+          width="56"
+          height="56"
+          alt=""
+        />
+        <div>
+          <p id="tourText"></p>
+          <div class="row">
+            <span id="tourStep"></span>
+            <button type="button" id="tourSkip">Skip</button>
+            <button type="button" id="tourNext" class="primary">Next</button>
+          </div>
+        </div>
+      </section>
+      <section id="history" hidden aria-label="Conversation">
+        <header>
+          <img src="../assets/otter/idle.png" width="28" height="28" alt="" />
+          <strong>Conversation</strong>
+          <button type="button" id="historyClear">Clear</button>
+          <button type="button" id="historyClose" aria-label="Close">×</button>
+        </header>
+        <div id="historyList" role="log" aria-live="polite"></div>
+        <p id="historyEmpty">Nothing yet. Replies from Otterly appear here.</p>
+      </section>
       <section id="response" hidden>
         <div role="status" id="answer" dir="auto"></div>
         <button id="dismiss" title="Dismiss">×</button>
       </section>
       <form id="settings" hidden>
         <header>
-          <img src="../assets/icon.svg" width="36" alt="" />
+          <img src="../assets/otter/idle.png" width="36" alt="" />
           <div>
-            <strong id="title">Welcome to Opensky</strong
+            <strong id="title">Welcome to Otterly</strong
             ><small id="subtitle">Set up your desktop assistant</small>
           </div>
-          <button type="button" id="quit">Quit Opensky</button>
           <button type="button" id="back" aria-label="Close settings">×</button>
         </header>
         <nav id="settingsTabs">
-          <button type="button" id="tabConnection">Connection</button
-          ><button type="button" id="tabPermissions">Permissions</button
-          ><button type="button" id="tabOptions">Preferences</button>
+          <button type="button" id="tabConnection">
+            <span class="tabIcon blue" aria-hidden="true"
+              ><svg viewBox="0 0 24 24">
+                <path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.6 5.6 0 0 1 8 0" />
+                <circle
+                  cx="12"
+                  cy="18.5"
+                  r="1.2"
+                  fill="currentColor"
+                  stroke="none"
+                /></svg></span
+            ><span>Connection</span>
+          </button>
+          <button type="button" id="tabPermissions">
+            <span class="tabIcon indigo" aria-hidden="true"
+              ><svg viewBox="0 0 24 24">
+                <path
+                  d="M12 3.5 5.5 6v5.2c0 4 2.8 7.4 6.5 8.8 3.7-1.4 6.5-4.8 6.5-8.8V6z"
+                /></svg></span
+            ><span>Permissions</span>
+          </button>
+          <button type="button" id="tabOptions">
+            <span class="tabIcon gray" aria-hidden="true"
+              ><svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"
+                /></svg></span
+            ><span>Preferences</span>
+          </button>
         </nav>
         <section id="guidePage" hidden aria-labelledby="guideTitle">
           <button type="button" id="guideBack">‹ Back</button>
@@ -118,7 +202,20 @@
             </button>
           </div>
         </section>
+        <section id="languagePage" hidden>
+          <p class="langLead">
+            Choose a language. Otterly shows its screens, listens and answers in
+            it.
+          </p>
+          <div id="languageChoices">
+            <button type="button" data-ui-language="ko">한국어</button>
+            <button type="button" data-ui-language="en">English</button>
+            <button type="button" data-ui-language="zh-Hans">简体中文</button>
+            <button type="button" data-ui-language="zh-Hant">繁體中文</button>
+          </div>
+        </section>
         <section id="connectionPage">
+          <h2 class="paneTitle">Connection</h2>
           <div class="row providerHeading">
             <label for="provider">Provider</label>
             <button type="button" id="chooseSetup">Help me choose</button>
@@ -132,6 +229,7 @@
             <option value="trustedrouter">TrustedRouter API</option>
             <option value="vercel">Vercel AI Gateway</option>
             <option value="deepseek">DeepSeek API</option>
+            <option value="claude">Claude API · Anthropic</option>
             <option value="custom">OpenAI-compatible API</option>
             <optgroup label="On this computer">
               <option value="studio">MonstarX Studio</option>
@@ -145,16 +243,48 @@
           </div>
           <div id="chatVoice" hidden>
             <label class="row"
-              >Use local Whisper for voice<input
+              >Use on-device voice recognition<input
                 type="checkbox"
                 id="localVoice"
                 aria-describedby="chatVoiceDetail"
             /></label>
             <p id="chatVoiceDetail">
-              Run simple commands like “scroll down” on this computer. Other
-              requests send text and a screenshot to ChatGPT. Requires a local
-              Whisper server.
+              Moonshine hears you on this computer and shows your words in the
+              menu bar as you speak. Only the text goes to ChatGPT.
             </p>
+            <div id="vadPanel">
+              <label class="row" for="speechModelSize"
+                >Recognition model<select id="speechModelSize">
+                  <option value="tiny">Fast</option>
+                  <option value="base">Accurate</option>
+                </select></label
+              >
+              <p id="speechModelDetail">
+                Moonshine hears English, Korean, Japanese, Chinese, Arabic and
+                French. Accurate is about three times slower. Japanese and
+                Chinese always use it; Arabic and French always use Fast.
+              </p>
+              <label class="row"
+                >Adjust speech detection to surroundings<input
+                  type="checkbox"
+                  id="vadAuto"
+              /></label>
+              <label class="row" for="vadThreshold"
+                >Speech detection threshold <output id="vadValue"></output
+              ></label>
+              <input
+                type="range"
+                id="vadThreshold"
+                min="0.2"
+                max="0.85"
+                step="0.05"
+                aria-describedby="vadDetail"
+              />
+              <p id="vadDetail">
+                Lower hears quiet speech; higher ignores more noise. With
+                automatic adjustment this is the minimum.
+              </p>
+            </div>
           </div>
           <div id="localPanel" hidden>
             <div class="row">
@@ -220,6 +350,7 @@
           <p id="fallback" hidden></p>
         </section>
         <section id="permissionPage" hidden>
+          <h2 class="paneTitle">Permissions</h2>
           <p id="intro">
             Check access on this device. These tests keep the screen and
             microphone samples on your computer.
@@ -256,23 +387,24 @@
           </div>
         </section>
         <section id="optionsPage" hidden>
+          <h2 class="paneTitle">Preferences</h2>
           <div class="row">
-            <label>Show Opensky</label><kbd id="shortcut"></kbd>
+            <label>Show Otterly</label><kbd id="shortcut"></kbd>
           </div>
           <label class="row" for="startAtLogin"
-            >Start Opensky at login<input
+            >Start Otterly at login<input
               type="checkbox"
               id="startAtLogin"
               aria-describedby="loginHint"
           /></label>
           <p id="loginHint">
             Opens quietly in the tray with the shortcut ready. The microphone
-            and screen stay off until you ask. Quit closes Opensky until the
+            and screen stay off until you ask. Quit closes Otterly until the
             next login or launch.
           </p>
           <p id="loginUnavailable" hidden>
             Available in the installed app. Use an OS launcher shortcut to open
-            Opensky from a closed state.
+            Otterly from a closed state.
           </p>
           <p id="loginError" role="alert" hidden></p>
           <label class="row" for="pointerMode">
@@ -285,11 +417,11 @@
           </label>
           <p id="pointerHint">
             Choose Controller for stick drift. Larger movements still pause
-            Opensky. Changes apply immediately.
+            Otterly. Changes apply immediately.
           </p>
           <div class="permission">
             <div>
-              <strong id="appVersion">Opensky</strong>
+              <strong id="appVersion">Otterly</strong>
               <p id="updateStatus" aria-live="polite">Updates from GitHub</p>
             </div>
             <button type="button" id="checkUpdates">Check for Updates</button>
@@ -307,7 +439,7 @@
                 aria-describedby="controlHint"
             /></label>
             <p id="controlHint">
-              Opensky checks targets locally. This also sends active window
+              Otterly checks targets locally. This also sends active window
               labels and positions with screen requests. Labels may include
               private text you can’t see.
             </p>
@@ -331,14 +463,24 @@
             id="preferences"
             dir="auto"
             maxlength="3000"
-            placeholder="How should Opensky work with you?"
+            placeholder="How should Otterly work with you?"
             rows="3"
           ></textarea>
+          <label class="row"
+            >Show only the microphone <input type="checkbox" id="mini"
+          /></label>
+          <p>
+            Hover the microphone for settings. Replies appear in a bubble and
+            what you say shows in the menu bar.
+          </p>
+          <label class="row"
+            >Play sounds while working <input type="checkbox" id="sounds"
+          /></label>
           <label class="row"
             >Slower mouse movement <input type="checkbox" id="slow"
           /></label>
           <p>
-            While working, Opensky moves to the tray. Use the shortcut to bring
+            While working, Otterly moves to the tray. Use the shortcut to bring
             it back, or choose Stop from the tray.
           </p>
           <details>
@@ -349,6 +491,10 @@
               logo to move the bar. Press Esc twice to stop and hide.
             </p>
           </details>
+          <div class="row quitRow">
+            <span>Otterly stays in the menu bar until you quit it.</span>
+            <button type="button" id="quit">Quit Otterly</button>
+          </div>
         </section>
         <p role="alert" hidden id="setupError"></p>
         <footer id="settingsActions">
@@ -358,6 +504,7 @@
       </form>
     </main>
     <script src="i18n.js"></script>
+    <script src="markdown.js"></script>
     <script src="bar.js"></script>
     <script src="gateway-url.js"></script>
     <script src="setup.js"></script>

@@ -371,7 +371,19 @@ header small {
 }
 #quit {
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#vadThreshold {
+  padding: 0;
+  border: none;
+  accent-color: #2369f2;
+}
+header img {
+  width: 40px;
+  height: 40px;
 }
 nav {
   display: flex;
@@ -405,7 +417,8 @@ nav [aria-pressed="true"] {
   padding: 9px;
 }
 #pointerMode,
-#reviewMode {
+#reviewMode,
+#speechModelSize {
   width: auto;
   padding: 6px 8px;
   font-weight: 500;
@@ -498,6 +511,9 @@ button:disabled {
 }
 #automaticUpdates,
 #localVoice,
+#vadAuto,
+#mini,
+#sounds,
 #autoListen,
 #startAtLogin {
   width: 17px;
@@ -589,4 +605,986 @@ footer button {
   width: 100%;
   padding: 10px;
   margin-top: 10px;
+}
+
+/* Mini mode: only the mic floats on screen. Hovering shows settings, the
+   shortcut unfolds the text field, and replies appear in a speech bubble. */
+body.mini main:has(#settings[hidden]) {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  margin: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+body.mini main:has(#settings[hidden]) #command {
+  display: inline-flex;
+  flex: none;
+  width: max-content;
+  max-width: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px;
+  gap: 4px;
+  box-shadow:
+    0 2px 8px #111f3924,
+    0 1px 2px #142f451c;
+}
+body.mini:not(.typing) #command > img:not(#otter),
+body.mini:not(.typing) #entry {
+  display: none;
+}
+body.mini:not(.typing):not(:hover) #gear {
+  display: none;
+}
+body.mini.typing main:has(#settings[hidden]) #command {
+  width: 340px;
+  padding-left: 10px;
+}
+body.mini #approval {
+  margin-top: 10px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  width: max-content;
+}
+body.mini #response {
+  position: relative;
+  margin-top: 10px;
+  /* Size to the reply, not to the (narrow) window it will widen. */
+  width: max-content;
+  max-width: 320px;
+  min-width: 120px;
+  align-items: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 8px 10px 14px;
+  box-shadow:
+    0 4px 14px #111f392a,
+    0 1px 3px #142f451c;
+}
+body.mini #response::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+
+#command #otter {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0 2px;
+  -webkit-app-region: drag;
+}
+
+/* ── Tide theme ────────────────────────────────────────────────────────
+   Otter + seashell palette, Pretendard with a tuned Korean type scale.
+   Tide paper  #F4F7F6 / #142120   surface
+   Kelp ink    #1C2B2A / #E4EEEB   text
+   Driftwood   #667876 / #9DB0AC   secondary text
+   Shell mint  #1E8A75 / #5CCDB4   actions, focus, links
+   Otter brown #8B5E3C             only in the mascot artwork            */
+@font-face {
+  font-family: "Pretendard";
+  src: url("../assets/fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-display: block;
+}
+:root {
+  --ink: light-dark(#1c2b2a, #e4eeeb);
+  --muted: light-dark(#667876, #9db0ac);
+  --line: light-dark(#1c2b2a17, #e4eeeb1f);
+  --surface: light-dark(#f4f7f6fa, #142120fa);
+  --blue: light-dark(#1e8a75, #5ccdb4);
+  --accent: light-dark(#1e8a75, #5ccdb4);
+  --accent-ink: light-dark(#ffffff, #0f1d1b);
+  --field: light-dark(#ffffff, #1b2b29);
+}
+body {
+  font-family:
+    "Pretendard",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  font-size: 14px;
+  letter-spacing: -0.006em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+select,
+textarea,
+summary,
+kbd,
+header small {
+  font-family: inherit;
+}
+
+/* Type scale: 18 title / 14 label / 13 body / 12 meta. */
+header {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.3;
+}
+header small {
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: -0.004em;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+label {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+  margin: 20px 0 6px;
+}
+p,
+details,
+#permissions {
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: -0.004em;
+}
+kbd {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  border-radius: 7px;
+}
+
+/* Panel: one quiet sheet, no stacked shadows. */
+main:has(#settings:not([hidden])) {
+  border-radius: 20px;
+  box-shadow: 0 12px 32px #0d1f1c26;
+}
+#settings {
+  padding: 18px 10px 14px;
+}
+header img {
+  width: 44px;
+  height: 44px;
+  margin-right: 8px;
+}
+
+/* Tabs: text tabs with a mint underline instead of a pill switch. */
+nav {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  gap: 18px;
+  margin: 18px 0 4px;
+}
+nav button {
+  flex: none;
+  padding: 10px 0 9px;
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+nav button:hover {
+  background: none;
+  color: var(--ink);
+}
+nav [aria-pressed="true"] {
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+/* Fields */
+#settings select,
+#settings input:not([type="checkbox"]):not([type="range"]),
+#settings textarea,
+#provider {
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  letter-spacing: -0.008em;
+  color: var(--ink);
+}
+#settings select:focus,
+#settings input:focus,
+#settings textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+#settings input[type="checkbox"],
+#settings input[type="range"] {
+  accent-color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Buttons: solid mint primary, text-style secondary. */
+#command #go,
+.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+#go:hover,
+.primary:hover {
+  filter: none;
+  background: light-dark(#18705f, #7adbc5);
+  color: var(--accent-ink);
+}
+footer {
+  background: var(--surface);
+}
+footer button {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border-radius: 10px;
+}
+#setupError,
+#fallback {
+  background: light-dark(#fbefe4, #3a2a1d);
+  color: light-dark(#8b4a17, #f3c79c);
+}
+
+/* Mini bar and bubble follow the same tokens. */
+body.mini #response {
+  border-radius: 14px;
+  box-shadow: 0 6px 18px #0d1f1c22;
+}
+#answer {
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.008em;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+footer {
+  background: light-dark(#f4f7f6, #142120);
+  z-index: 1;
+}
+header small,
+p,
+label {
+  text-wrap: pretty;
+}
+footer {
+  padding-bottom: 12px;
+}
+/* The command field is the bar itself; the caret shows focus. */
+#prompt:focus,
+#prompt:focus-visible {
+  outline: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* First-run tour bubble. */
+#tour {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 10px 14px 0;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+body.mini #tour {
+  width: 300px;
+  box-shadow: 0 6px 18px #0d1f1c22;
+}
+#tour img {
+  flex: none;
+  margin: 0;
+}
+#tour > div {
+  flex: 1;
+  min-width: 0;
+}
+#tourText {
+  margin: 2px 0 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+#tour .row {
+  gap: 4px;
+}
+#tourStep {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#tour button {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+body.mini #command {
+  cursor: grab;
+}
+body.mini.dragging,
+body.mini.dragging * {
+  cursor: grabbing !important;
+}
+
+/* First launch: language before anything else. */
+#languagePage {
+  padding: 8px 0 4px;
+}
+.langLead {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 6px 0 16px;
+}
+#languageChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#languageChoices button {
+  padding: 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: start;
+}
+#languageChoices button:hover {
+  border-color: var(--accent);
+  background: var(--field);
+}
+
+/* ── Otterly settings, round two ──────────────────────────────────────
+   Switches instead of checkboxes, one-line header, quiet scrollbar,
+   settings rows separated by hairlines rather than stacked paragraphs. */
+#settings input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  margin: 0;
+  border-radius: 11px;
+  background: light-dark(#cfdad7, #34433f);
+  position: relative;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+#settings input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #0d1f1c33;
+  transition: transform 140ms ease;
+}
+#settings input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+#settings input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+}
+#settings input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+header strong {
+  white-space: nowrap;
+}
+header small {
+  text-wrap: balance;
+}
+#settings label.row {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+}
+#settings section > label.row:first-child,
+#settings .languagePicker label {
+  border-top: none;
+  padding-top: 0;
+}
+#settings p {
+  font-size: 12.5px;
+  margin-top: 4px;
+}
+.quitRow {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+#quit {
+  color: light-dark(#a3432b, #f0a58f);
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+}
+#settings::-webkit-scrollbar {
+  width: 6px;
+}
+#settings::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
+}
+#settings::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* Mini typing bar: no model line under the field. */
+body.mini #identity {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #settings input[type="checkbox"],
+  #settings input[type="checkbox"]::after {
+    transition: none;
+  }
+}
+
+/* ── Settings in the style of macOS System Settings ───────────────────
+   Sidebar with coloured icon tiles, a pane title, one inset grouped list,
+   SF Pro (Apple SD Gothic Neo for Hangul), macOS switches.             */
+main:has(#settings:not([hidden])) {
+  --side: light-dark(#e9ecebf2, #1c2625f2);
+  --pane: light-dark(#f5f6f6, #141d1c);
+  --group: light-dark(#ffffff, #1f2b29);
+  --hair: light-dark(#0000001a, #ffffff1a);
+  background: var(--pane);
+  border-radius: 14px;
+  border: 0.5px solid light-dark(#00000029, #ffffff26);
+  box-shadow:
+    0 20px 50px #0000002e,
+    0 0 0 0.5px #00000014;
+  margin: 12px 16px 20px;
+}
+#settings {
+  display: grid;
+  grid-template-columns: 196px 1fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "head pane"
+    "nav pane"
+    "nav foot";
+  padding: 0;
+  max-height: 630px;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo",
+    sans-serif;
+  font-size: 13px;
+  letter-spacing: -0.003em;
+}
+#settings[hidden] {
+  display: none;
+}
+#settings > header {
+  grid-area: head;
+  background: var(--side);
+  padding: 18px 14px 10px;
+  gap: 10px;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  z-index: 2;
+}
+#settings > header img {
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  border-radius: 50%;
+  background: light-dark(#d9efe9, #24403b);
+}
+#settings > header strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: normal;
+}
+#settings > header small {
+  font-size: 11px;
+  line-height: 1.35;
+  margin-top: 1px;
+}
+#back {
+  position: absolute;
+  right: -470px;
+  top: 12px;
+  font-size: 18px;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+#settings > nav {
+  grid-area: nav;
+  background: var(--side);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 10px 14px;
+  margin: 0;
+  border: none;
+  border-right: 0.5px solid var(--hair);
+  position: sticky;
+  top: 74px;
+  align-self: stretch;
+}
+#settings > nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  margin: 0;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  text-align: start;
+}
+#settings > nav button:hover {
+  background: light-dark(#0000000d, #ffffff12);
+  color: var(--ink);
+}
+#settings > nav [aria-pressed="true"],
+#settings > nav [aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: none;
+}
+.tabIcon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: #fff;
+  flex: none;
+}
+.tabIcon svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+.tabIcon.blue {
+  background: #2f80ed;
+}
+.tabIcon.indigo {
+  background: #5856d6;
+}
+.tabIcon.gray {
+  background: #8e8e93;
+}
+#settings > section {
+  grid-area: pane;
+  padding: 16px 22px 18px;
+  min-width: 0;
+}
+.paneTitle {
+  margin: 2px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+#settings .group {
+  background: var(--group);
+  border-radius: 10px;
+  border: 0.5px solid var(--hair);
+  padding: 2px 12px 8px;
+}
+#settings .group label {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  margin: 10px 0 6px;
+}
+#settings .group label.row {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 0.5px solid var(--hair);
+}
+#settings .group > label.row:first-child,
+#settings .group > :first-child label.row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+#settings .group p,
+#settings .group details {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 2px 0 4px;
+}
+#settings select,
+#settings input:not([type="checkbox"]):not([type="range"]),
+#settings textarea,
+#provider {
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 5px 8px;
+  border: 0.5px solid light-dark(#0000002e, #ffffff2e);
+  background: light-dark(#fff, #2a3836);
+  box-shadow: 0 0.5px 1px #0000001f;
+}
+#settings input[type="checkbox"] {
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+}
+#settings input[type="checkbox"]::after {
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+}
+#settings input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+}
+#settings > footer {
+  grid-area: foot;
+  margin: 0;
+  padding: 10px 22px 14px;
+  border-top: 0.5px solid var(--hair);
+  background: var(--pane);
+  position: sticky;
+  bottom: 0;
+}
+#settings > footer button {
+  font-size: 13px;
+  font-weight: 400;
+  padding: 4px 14px;
+  border-radius: 6px;
+}
+#settings > footer .primary {
+  font-weight: 500;
+}
+#settings > footer button:not(.primary) {
+  background: light-dark(#fff, #3a4846);
+  border: 0.5px solid light-dark(#0000002e, #ffffff2e);
+  box-shadow: 0 0.5px 1px #0000001f;
+  color: var(--ink);
+}
+.quitRow {
+  border-top: 0.5px solid var(--hair);
+  font-size: 11px;
+}
+#quit {
+  font-size: 13px;
+  font-weight: 400;
+}
+/* Only the pane scrolls; the sidebar stays put. */
+#settings {
+  position: relative;
+  overflow: hidden;
+}
+#settings > header,
+#settings > nav {
+  position: static;
+}
+#settings > section {
+  overflow-y: auto;
+  min-height: 0;
+  grid-row: 1 / 3;
+}
+#settings > section::-webkit-scrollbar {
+  width: 6px;
+}
+#settings > section::-webkit-scrollbar-thumb {
+  background: var(--hair);
+  border-radius: 3px;
+}
+#back {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  z-index: 3;
+}
+#appVersion {
+  font-size: 13px;
+  font-weight: 600;
+}
+#settings {
+  height: 600px;
+}
+#settings:not([hidden]) {
+  flex: none;
+}
+main:has(#settings:not([hidden])) {
+  padding: 0;
+  overflow: hidden;
+}
+#settings > nav [aria-pressed="true"],
+#settings > nav [aria-pressed="true"]:hover {
+  background: light-dark(#1e8a75, #2b7d6c);
+}
+main:has(#settings:not([hidden])) {
+  background: var(--side);
+}
+#settings > section {
+  background: var(--pane);
+}
+
+/* ── Otter button and conversation history ───────────────────────────── */
+#chats {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+}
+#chats img {
+  margin: 0;
+  border-radius: 50%;
+}
+#chats:hover {
+  background: light-dark(#0000000d, #ffffff14);
+}
+body.mini:not(.typing):not(:hover):not(.chatting) #chats {
+  display: none;
+}
+body:not(.mini) #chats {
+  display: none;
+}
+#command #otter {
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+}
+#answer {
+  cursor: pointer;
+}
+#history {
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-height: 480px;
+  margin: 10px auto 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px #0d1f1c2e;
+  overflow: hidden;
+}
+#history[hidden] {
+  display: none;
+}
+#history > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px 12px;
+  border-bottom: 0.5px solid var(--line);
+}
+#history > header img {
+  margin: 0;
+}
+#history > header strong {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+#history > header button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+#history > header button:hover {
+  background: light-dark(#0000000d, #ffffff14);
+  color: var(--ink);
+}
+#historyClose {
+  font-size: 18px !important;
+  line-height: 1;
+}
+#historyList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+#historyEmpty {
+  margin: 0;
+  padding: 22px 16px 26px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.chat.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: light-dark(#fff, #0c1d1a);
+  border-bottom-right-radius: 4px;
+  white-space: pre-wrap;
+}
+.chat.otter {
+  align-self: flex-start;
+  background: var(--field);
+  border: 0.5px solid var(--line);
+  border-bottom-left-radius: 4px;
+}
+
+/* Markdown inside replies (bubble and history). */
+#answer > :first-child,
+.chat > :first-child {
+  margin-top: 0;
+}
+#answer > :last-child,
+.chat > :last-child {
+  margin-bottom: 0;
+}
+#answer p,
+.chat p {
+  margin: 0 0 6px;
+  font-size: inherit;
+  color: inherit;
+  line-height: inherit;
+}
+#answer :is(h3, h4, h5, h6, h7, h8),
+.chat :is(h3, h4, h5, h6, h7, h8) {
+  margin: 8px 0 4px;
+  font-size: 1em;
+  font-weight: 700;
+}
+#answer :is(ul, ol),
+.chat :is(ul, ol) {
+  margin: 2px 0 6px;
+  padding-left: 1.3em;
+}
+#answer li,
+.chat li {
+  margin: 1px 0;
+}
+#answer code,
+.chat code {
+  font:
+    0.9em ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  background: light-dark(#0000000d, #ffffff14);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+#answer pre,
+.chat pre {
+  margin: 4px 0 6px;
+  padding: 8px 10px;
+  background: light-dark(#0000000a, #ffffff0d);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+#answer pre code,
+.chat pre code {
+  background: none;
+  padding: 0;
+}
+#answer blockquote,
+.chat blockquote {
+  margin: 4px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+#answer hr,
+.chat hr {
+  border: none;
+  border-top: 0.5px solid var(--line);
+  margin: 8px 0;
+}
+#answer .link,
+.chat .link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#answer .table,
+.chat .table {
+  overflow-x: auto;
+  margin: 4px 0 6px;
+  border: 0.5px solid var(--line);
+  border-radius: 8px;
+}
+#answer table,
+.chat table {
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 100%;
+}
+#answer :is(th, td),
+.chat :is(th, td) {
+  padding: 5px 8px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 0.5px solid var(--line);
+  word-break: keep-all;
+}
+#answer th,
+.chat th {
+  font-weight: 600;
+  background: light-dark(#00000008, #ffffff0a);
+  white-space: nowrap;
+}
+#answer tr:last-child td,
+.chat tr:last-child td {
+  border-bottom: none;
+}
+/* Long replies scroll inside the bubble instead of covering the screen. */
+body.mini #response {
+  max-width: 360px;
+}
+body.mini #answer {
+  max-height: 260px;
+  overflow-y: auto;
 }
