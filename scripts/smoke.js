@@ -18,7 +18,7 @@ const { setTimeout: wait } = require("node:timers/promises");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const dir = fs.mkdtempSync(
-  require("node:path").join(require("node:os").tmpdir(), "opensky-test-"),
+  require("node:path").join(require("node:os").tmpdir(), "otterly-test-"),
 );
 app.setPath("userData", dir);
 // Keep a login entry out of the real desktop config while the smoke test runs.
@@ -28,15 +28,15 @@ app.getPreferredSystemLanguages = () => ["en-US"];
 delete process.env.OPENAI_API_KEY;
 delete process.env.AI_GATEWAY_API_KEY;
 delete process.env.DEEPSEEK_API_KEY;
-process.env.OPENSKY_CUSTOM_API_KEY = "synthetic-gateway-key";
-process.env.OPENSKY_CUSTOM_BASE_URL = "https://gateway.example.com/team/v1/";
+process.env.OTTERLY_CUSTOM_API_KEY = "synthetic-gateway-key";
+process.env.OTTERLY_CUSTOM_BASE_URL = "https://gateway.example.com/team/v1/";
 delete process.env.OPENROUTER_API_KEY;
 delete process.env.TRUSTEDROUTER_API_KEY;
 delete process.env.GEMINI_API_KEY;
 delete process.env.HYPRLAND_INSTANCE_SIGNATURE;
 // The screen is simulated here. Don’t ask GNOME to share the real one.
 delete process.env.WAYLAND_DISPLAY;
-delete process.env.OPENSKY_WAYLAND_LOCAL;
+delete process.env.OTTERLY_WAYLAND_LOCAL;
 if (process.platform === "linux") {
   const probe = require("node:path").join(__dirname, "smoke-wayland.js");
   for (const scenario of ["stale-hyprland", "no-display", "niri"]) {
@@ -47,7 +47,7 @@ if (process.platform === "linux") {
     );
     assert.equal(status, scenario === "niri" ? 0 : 1, scenario + "\n" + stderr);
     if (scenario === "niri") assert.match(stdout, /Local commands only/);
-    else assert.match(stderr, /OPENSKY_WAYLAND_LOCAL requires/);
+    else assert.match(stderr, /OTTERLY_WAYLAND_LOCAL requires/);
   }
   console.log("Wayland local-only startup passed");
 }
@@ -88,7 +88,7 @@ app.whenReady().then(() => {
   };
 });
 require("../app/main");
-assert.equal(process.env.OPENSKY_CUSTOM_API_KEY, undefined);
+assert.equal(process.env.OTTERLY_CUSTOM_API_KEY, undefined);
 let whisperReady = true;
 ipcMain.removeHandler("gatewayModels");
 ipcMain.handle("gatewayModels", (_, id) => ({
@@ -134,7 +134,7 @@ app
     // session hidden. An explicit second launch in the same mode reveals it.
     bar.hide();
     const secondLaunch = (args, waylandOnly) =>
-      app.emit("second-instance", {}, ["opensky", ...args], dir, {
+      app.emit("second-instance", {}, ["otterly", ...args], dir, {
         waylandOnly,
       });
     secondLaunch(["--login"], false);
@@ -237,7 +237,7 @@ app
       const entry = require("node:path").join(
         xdg,
         "autostart",
-        "opensky.desktop",
+        "otterly.desktop",
       );
       assert.equal(await run('$("startAtLogin").disabled'), false);
       await run('$("startAtLogin").checked=true;$("startAtLogin").onchange()');
@@ -432,7 +432,7 @@ app
     );
     assert(
       await run(
-        '$("key").disabled && $("key").placeholder.includes("OPENSKY_CUSTOM_API_KEY")',
+        '$("key").disabled && $("key").placeholder.includes("OTTERLY_CUSTOM_API_KEY")',
       ),
     );
     assert(
@@ -592,7 +592,7 @@ app
       await waitForLabel("Test" + i);
       times.push(performance.now() - begin);
     }
-    if (process.env.OPENSKY_SAMPLE_TIMES)
+    if (process.env.OTTERLY_SAMPLE_TIMES)
       logTiming(
         JSON.stringify({ labelMs: times.map((t) => Number(t.toFixed(3))) }),
       );

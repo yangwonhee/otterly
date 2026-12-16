@@ -5,7 +5,7 @@ const { translate } = require("../app/i18n");
 const release = (version, ...names) => ({
   tag_name: "v" + version,
   assets: names.map((name) => ({
-    name: name.startsWith("latest") ? name : "Opensky-" + version + "-" + name,
+    name: name.startsWith("latest") ? name : "Otterly-" + version + "-" + name,
     state: "uploaded",
   })),
 });
@@ -14,7 +14,7 @@ const manifest = {
   version: "0.10.1",
   files: [
     {
-      url: "Opensky-0.10.1-mac-arm64.zip",
+      url: "Otterly-0.10.1-mac-arm64.zip",
       sha512: Buffer.alloc(64).toString("base64"),
     },
   ],

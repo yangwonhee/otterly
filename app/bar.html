@@ -173,7 +173,10 @@
             </button>
             <button type="button" data-route="chat">
               <strong>Quick commands with my ChatGPT plan</strong>
-              <span>Local Whisper for speech, ChatGPT for visual tasks</span>
+              <span
+                >Fast on-device Moonshine for speech, ChatGPT for visual
+                tasks</span
+              >
             </button>
             <button type="button" data-route="local">
               <strong>Keep speech and screenshots on this computer</strong>
@@ -466,6 +469,19 @@
             placeholder="How should Otterly work with you?"
             rows="3"
           ></textarea>
+          <label for="memoryNotes">What Otterly remembers about you</label>
+          <textarea
+            id="memoryNotes"
+            dir="auto"
+            maxlength="9000"
+            placeholder="Nothing yet. Tell Otterly things like “Rex means the Rex app”."
+            rows="4"
+          ></textarea>
+          <p>
+            Otterly keeps what you tell it across sessions and tidies its notes:
+            one line per note. Edit or delete lines here. Passwords and codes
+            are never kept.
+          </p>
           <label class="row"
             >Show only the microphone <input type="checkbox" id="mini"
           /></label>

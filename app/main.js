@@ -17,28 +17,15 @@ const {
   Menu,
   Tray,
 } = require("electron");
-// Renamed from Opensky: keep using its settings, sign-in and models.
-if (typeof app.getPath === "function") {
-  const legacy = require("node:path").join(app.getPath("appData"), "Opensky");
-  // Only replace the default folder; tests and tools may set their own.
-  const current = app.getPath("userData");
-  if (
-    require("node:path").basename(current) !== "Opensky" &&
-    current ===
-      require("node:path").join(app.getPath("appData"), app.getName()) &&
-    require("node:fs").existsSync(legacy)
-  )
-    app.setPath("userData", legacy);
-}
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
-const waylandOnly = process.env.OPENSKY_WAYLAND_LOCAL === "1";
+const waylandOnly = process.env.OTTERLY_WAYLAND_LOCAL === "1";
 const linux = process.platform === "linux";
 const driver = linux ? require("./linux").linux() : require("./native");
 const { wayland } = driver;
 if (waylandOnly && !wayland) {
   console.error(
-    "OPENSKY_WAYLAND_LOCAL requires a niri or Sway Wayland session.",
+    "OTTERLY_WAYLAND_LOCAL requires a niri or Sway Wayland session.",
   );
   return app.exit(1);
 }
@@ -201,12 +188,17 @@ const menubar = new MenuBar({
   logFile: () =>
     config?.voiceDebug && path.join(app.getPath("userData"), "status.log"),
 });
+const { Memory } = require("./memory");
 const chime = new Chime({
   dir: () => path.join(app.getPath("userData"), "sounds"),
   enabled: () => config?.sounds !== false,
 });
 let chimedEpoch = -1;
+const memory = new Memory(() =>
+  path.join(app.getPath("userData"), "memory.json"),
+);
 const status = (text) => {
+  text = memory.take(text);
   ui("status", text);
   menubar.status(text);
   // 도: the command was taken and work started.
@@ -347,6 +339,21 @@ const uiLanguages = {
   "zh-Hans": "zh-Hans",
   "zh-Hant": "zh-Hant",
 };
+setupHandler("memoryGet", () =>
+  memory
+    .list()
+    .map((n) => n.text)
+    .join("\n"),
+);
+setupHandler("memorySet", (_, text) => {
+  if (typeof text !== "string") return;
+  memory.replace(text);
+  // A new session picks up the edited notes.
+  if (!busy && !voice) {
+    live?.close();
+    live = null;
+  }
+});
 setupHandler("chooseLanguage", (_, id) => {
   if (!Object.hasOwn(uiLanguages, id)) throw Error("Unknown language.");
   const next = { ...config, uiLanguage: id, language: uiLanguages[id] };
@@ -614,6 +621,7 @@ function listeningTip() {
     : tr("Otterly · Listening");
 }
 function finish(message) {
+  message = memory.take(message);
   menubar.log("done", message);
   // 미 when done, a low 솔 when it paused or failed. Nothing for a turn that
   // heard only noise.
@@ -880,7 +888,7 @@ async function execute(steps, localOnly, resolveStep) {
       if (token !== epoch) return;
       const file = path.join(
         app.getPath("videos"),
-        "Opensky-" + Date.now() + ".webm",
+        "Otterly-" + Date.now() + ".webm",
       );
       await fs.promises.writeFile(file, Buffer.from(data));
       result = localOnly
@@ -1092,7 +1100,11 @@ function connect() {
       ? { voiceDebugDir: path.join(app.getPath("userData"), "voice-debug") }
       : {}),
     language: languageCode(config.language),
-    preferences: [languageInstructions(config.language), config.preferences]
+    preferences: [
+      languageInstructions(config.language),
+      config.preferences,
+      config.memory === false ? "" : memory.instructions(),
+    ]
       .filter(Boolean)
       .join("\n"),
     cancel,
@@ -1613,6 +1625,8 @@ else
         console.warn("Could not read preferences. Using defaults.");
       }
     }
+    // Moonshine on-device speech is the default: fastest and costs nothing.
+    if (typeof config.localVoice !== "boolean") config.localVoice = true;
     // The language picked on first launch wins over the OS language.
     if (config.uiLanguage) locale = language(config.uiLanguage);
     session.defaultSession.setDisplayMediaRequestHandler(

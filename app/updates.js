@@ -50,7 +50,7 @@ function findUpdate(releases, current, platform, arch) {
       ],
     }[platform];
     if (!target) continue;
-    const prefix = "Opensky-" + version + "-";
+    const prefix = "Otterly-" + version + "-";
     const file = prefix + target[0];
     const manual =
       platform === "linux"

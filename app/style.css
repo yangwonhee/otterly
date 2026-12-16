@@ -1588,3 +1588,31 @@ body.mini #answer {
   max-height: 260px;
   overflow-y: auto;
 }
+/* First launch: the language picker is a single, compact card. */
+#settings:has(#languagePage:not([hidden])) {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "head"
+    "pane";
+  grid-template-rows: auto 1fr;
+  height: 330px;
+}
+#settings:has(#languagePage:not([hidden])) > header {
+  background: transparent;
+  padding: 22px 22px 6px;
+}
+#settings:has(#languagePage:not([hidden])) > #languagePage {
+  grid-row: auto;
+  padding-top: 8px;
+}
+main:has(#languagePage:not([hidden])) {
+  background: var(--pane);
+}
+#back {
+  background: var(--pane);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 6px var(--pane);
+}

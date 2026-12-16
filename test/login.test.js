@@ -5,8 +5,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { Login, LOGIN_FLAG } = require("../app/login");
 
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "opensky-login-"));
-const desktop = (xdg) => path.join(xdg, "autostart", "opensky.desktop");
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "otterly-login-"));
+const desktop = (xdg) => path.join(xdg, "autostart", "otterly.desktop");
 
 // Read an Exec line the way a session does: unescape the desktop entry string
 // first, then split and unquote the arguments, then resolve field codes.
@@ -44,7 +44,7 @@ const execArgs = (value) => {
 
 test("Linux writes an XDG autostart entry for the AppImage and removes it", () => {
   const xdg = temp();
-  const appimage = "/home/u/Apps/Opensky-0.6.3-linux-x64.AppImage";
+  const appimage = "/home/u/Apps/Otterly-0.6.3-linux-x64.AppImage";
   const login = new Login({
     platform: "linux",
     env: { XDG_CONFIG_HOME: xdg, APPIMAGE: appimage },
@@ -60,7 +60,7 @@ test("Linux writes an XDG autostart entry for the AppImage and removes it", () =
   assert.match(text, new RegExp(`^Exec="${appimage}" ${LOGIN_FLAG}$`, "m"));
   assert.match(text, /^Terminal=false$/m);
   assert.match(text, /^X-GNOME-Autostart-enabled=true$/m);
-  assert.match(text, /^X-Opensky-Managed=true$/m);
+  assert.match(text, /^X-Otterly-Managed=true$/m);
   login.set(false);
   assert.equal(login.enabled(), false);
   assert.equal(fs.existsSync(desktop(xdg)), false);
@@ -148,7 +148,7 @@ test("an entry Otterly did not create is preserved and never claimed", () => {
     "[Desktop Entry]",
     "Type=Application",
     "Name=Otterly",
-    "Exec=/opt/custom/opensky --my-own-flag",
+    "Exec=/opt/custom/otterly --my-own-flag",
     "Hidden=true",
     "",
   ].join("\n");

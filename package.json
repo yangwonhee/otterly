@@ -1,10 +1,10 @@
 {
-  "name": "opensky",
+  "name": "otterly",
   "productName": "Otterly",
   "version": "0.7.0",
   "private": true,
-  "description": "Control your desktop by voice or text",
-  "author": "Saad Kamal and Opensky contributors",
+  "description": "Otterly: a voice-first desktop agent with an otter mic.",
+  "author": "yangwonhee",
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
@@ -14,19 +14,12 @@
     "smoke": "node scripts/start.js scripts/smoke.js",
     "check": "prettier --check app scripts test package.json && node --test",
     "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures",
-    "dist:linux": "electron-builder --linux AppImage --x64 --publish never --config.appImage.artifactName='Opensky-${version}-linux-x64.${ext}' && electron-builder --linux tar.gz --x64 --publish never",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never --config.appImage.artifactName='Otterly-${version}-linux-x64.${ext}' && electron-builder --linux tar.gz --x64 --publish never",
     "test:chatgpt": "node scripts/start.js scripts/check-chatgpt.js",
     "test:gnome": "node scripts/start.js scripts/check-gnome.js",
     "test:gemini": "node scripts/check-gemini.js",
-    "test:local": "node scripts/start.js scripts/check-local.js",
     "test:scroll": "node scripts/start.js scripts/check-scroll.js",
-    "results": "node scripts/results.js",
-    "post": "node scripts/post.js",
-    "verify:mac": "bash scripts/verify-mac.sh",
-    "assets": "node scripts/assets.js",
-    "demo-previews": "node scripts/start.js scripts/demo-previews.js",
-    "screenshots": "node scripts/start.js scripts/screenshots.js",
-    "costs": "node scripts/costs.js"
+    "verify:mac": "bash scripts/verify-mac.sh"
   },
   "build": {
     "appId": "app.otterly.desktop",
@@ -89,7 +82,7 @@
         "tar.gz"
       ],
       "category": "Utility",
-      "executableName": "opensky",
+      "executableName": "otterly",
       "files": [
         "app/**",
         "assets/**",
@@ -98,7 +91,7 @@
         "!node_modules/@koromix/**"
       ],
       "extraResources": [
-        "packaging/omarchy/opensky.lua",
+        "packaging/omarchy/otterly.lua",
         "assets/icon.png"
       ]
     },

@@ -229,7 +229,7 @@ function updateCustomRoot() {
   $("baseHint").textContent = hint;
   $("key").disabled = !root || fromEnv;
   $("key").placeholder = fromEnv
-    ? tr("Using {variable}", { variable: "OPENSKY_CUSTOM_API_KEY" })
+    ? tr("Using {variable}", { variable: "OTTERLY_CUSTOM_API_KEY" })
     : saved
       ? tr("Saved in your key store")
       : remove
@@ -750,6 +750,10 @@ async function openSettings(saved, reconnect = false) {
   $("vadValue").textContent = Number($("vadThreshold").value).toFixed(2);
   loadLanguages();
   $("preferences").value = prefs.preferences;
+  sky
+    .invoke("memoryGet")
+    ?.then?.((text) => ($("memoryNotes").value = text || ""))
+    .catch?.(() => {});
   $("slow").checked = prefs.slow;
   $("reviewMode").value = prefs.reviewMode;
   $("autoListen").checked = prefs.autoListen;
@@ -830,6 +834,7 @@ async function save(listen) {
       shareControls: !$("controlOptions").hidden && $("shareControls").checked,
       autoListen: canSpeak() && $("autoListen").checked && (!first || start),
     });
+    await sky.invoke("memorySet", $("memoryNotes").value);
     applyLanguage(prefs);
     $("reviewMode").value = prefs.reviewMode;
     closeSettings();

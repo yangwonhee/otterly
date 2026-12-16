@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld("sky", {
         "automaticUpdates",
         "startAtLogin",
         "chooseLanguage",
+        "memoryGet",
+        "memorySet",
         "pointerMode",
         "account",
         "routerModels",

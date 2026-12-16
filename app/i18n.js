@@ -60,8 +60,8 @@ const korean = {
   "Gemini Live with a Google or OpenRouter key":
     "Google 또는 OpenRouter 키로 Gemini Live 사용",
   "Quick commands with my ChatGPT plan": "ChatGPT 구독으로 빠른 명령 실행",
-  "Local Whisper for speech, ChatGPT for visual tasks":
-    "음성은 로컬 Whisper로, 화면 분석은 ChatGPT로 처리",
+  "Fast on-device Moonshine for speech, ChatGPT for visual tasks":
+    "음성은 빠른 온디바이스 Moonshine으로, 화면 분석은 ChatGPT로 처리",
   "Keep speech and screenshots on this computer":
     "이 컴퓨터에서만 음성과 화면 캡처 처리",
   "Ollama or MonstarX Studio with local Whisper":
@@ -203,6 +203,11 @@ const korean = {
   "Ask Otterly…": "Otterly에 요청하세요…",
   Command: "명령",
   Settings: "설정",
+  "What Otterly remembers about you": "Otterly가 기억하는 나",
+  "Nothing yet. Tell Otterly things like “Rex means the Rex app”.":
+    "아직 없어요. “렉스는 Rex 앱이야”처럼 말해 주세요.",
+  "Otterly keeps what you tell it across sessions and tidies its notes: one line per note. Edit or delete lines here. Passwords and codes are never kept.":
+    "말해 준 내용을 다음 대화에서도 기억하고, 같은 주제는 최신 내용으로 정리해요. 한 줄에 하나씩이며 여기서 고치거나 지울 수 있어요. 비밀번호나 인증번호는 기억하지 않아요.",
   Conversation: "대화 기록",
   Clear: "지우기",
   "Nothing yet. Replies from Otterly appear here.":
@@ -490,8 +495,8 @@ const simplifiedChinese = {
   "Gemini Live with a Google or OpenRouter key":
     "用 Google 或 OpenRouter 密钥连接 Gemini Live",
   "Quick commands with my ChatGPT plan": "用我的 ChatGPT 套餐执行快捷指令",
-  "Local Whisper for speech, ChatGPT for visual tasks":
-    "本地 Whisper 识别语音，ChatGPT 处理视觉任务",
+  "Fast on-device Moonshine for speech, ChatGPT for visual tasks":
+    "本机快速 Moonshine 识别语音，ChatGPT 处理视觉任务",
   "Keep speech and screenshots on this computer": "语音和截图都留在本机",
   "Ollama or MonstarX Studio with local Whisper":
     "将 Ollama 或 MonstarX Studio 与本地 Whisper 配合使用",
@@ -590,6 +595,11 @@ const simplifiedChinese = {
   "Ask Otterly…": "问问 Otterly…",
   Command: "指令",
   Settings: "设置",
+  "What Otterly remembers about you": "Otterly 记住的关于你的事",
+  "Nothing yet. Tell Otterly things like “Rex means the Rex app”.":
+    "还没有。可以告诉 Otterly：“Rex 指的是 Rex 应用”。",
+  "Otterly keeps what you tell it across sessions and tidies its notes: one line per note. Edit or delete lines here. Passwords and codes are never kept.":
+    "Otterly 会跨会话记住你告诉它的内容，并自动整理：每行一条，可在这里修改或删除。不会记住密码和验证码。",
   Conversation: "对话记录",
   Clear: "清除",
   "Nothing yet. Replies from Otterly appear here.":
@@ -866,8 +876,8 @@ const simplifiedChinese = {
     "请使用在 Google AI Studio 获取的 Gemini API 密钥。",
   "Choose Gemini Live · Google for this key.":
     "要使用此密钥，请选择 Gemini Live · Google。",
-  "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
-    "请解锁系统密钥库，或同时设置 OPENSKY_CUSTOM_BASE_URL 和 OPENSKY_CUSTOM_API_KEY。",
+  "Unlock the system key store or set both OTTERLY_CUSTOM_BASE_URL and OTTERLY_CUSTOM_API_KEY.":
+    "请解锁系统密钥库，或同时设置 OTTERLY_CUSTOM_BASE_URL 和 OTTERLY_CUSTOM_API_KEY。",
   "Unexpected sign-in location.": "登录地址异常。",
   "Sign-in timed out. Try again.": "登录超时，请重试。",
   "Sign-in was cancelled.": "登录已取消。",
@@ -956,8 +966,8 @@ const traditionalChinese = {
   "Gemini Live with a Google or OpenRouter key":
     "使用 Google 或 OpenRouter 金鑰連線至 Gemini Live",
   "Quick commands with my ChatGPT plan": "使用我的 ChatGPT 方案執行快速指令",
-  "Local Whisper for speech, ChatGPT for visual tasks":
-    "本機 Whisper 辨識語音，ChatGPT 處理視覺任務",
+  "Fast on-device Moonshine for speech, ChatGPT for visual tasks":
+    "本機快速 Moonshine 辨識語音，ChatGPT 處理視覺任務",
   "Keep speech and screenshots on this computer": "語音和螢幕截圖都留在本機",
   "Ollama or MonstarX Studio with local Whisper":
     "搭配本機 Whisper 使用 Ollama 或 MonstarX Studio",
@@ -1056,6 +1066,11 @@ const traditionalChinese = {
   "Ask Otterly…": "問問 Otterly…",
   Command: "指令",
   Settings: "設定",
+  "What Otterly remembers about you": "Otterly 記得的關於你的事",
+  "Nothing yet. Tell Otterly things like “Rex means the Rex app”.":
+    "還沒有。可以告訴 Otterly：「Rex 指的是 Rex 應用程式」。",
+  "Otterly keeps what you tell it across sessions and tidies its notes: one line per note. Edit or delete lines here. Passwords and codes are never kept.":
+    "Otterly 會跨對話記住你告訴它的內容並自動整理：每行一則，可在這裡修改或刪除。不會記住密碼與驗證碼。",
   Conversation: "對話紀錄",
   Clear: "清除",
   "Nothing yet. Replies from Otterly appear here.":
@@ -1331,8 +1346,8 @@ const traditionalChinese = {
     "請使用從 Google AI Studio 取得的 Gemini API 金鑰。",
   "Choose Gemini Live · Google for this key.":
     "若要使用此金鑰，請選擇 Gemini Live · Google。",
-  "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
-    "請解鎖系統金鑰庫，或同時設定 OPENSKY_CUSTOM_BASE_URL 和 OPENSKY_CUSTOM_API_KEY。",
+  "Unlock the system key store or set both OTTERLY_CUSTOM_BASE_URL and OTTERLY_CUSTOM_API_KEY.":
+    "請解鎖系統金鑰庫，或同時設定 OTTERLY_CUSTOM_BASE_URL 和 OTTERLY_CUSTOM_API_KEY。",
   "Unexpected sign-in location.": "登入網址異常。",
   "Sign-in timed out. Try again.": "登入逾時，請再試一次。",
   "Sign-in was cancelled.": "已取消登入。",
