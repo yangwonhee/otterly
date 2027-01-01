@@ -120,7 +120,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
-    "@huggingface/transformers": "^4.3.2",
+    "@huggingface/transformers": "^4.4.0",
     "@tesseract.js-data/eng": "1.0.0",
     "electron-updater": "6.8.11",
     "koffi": "^3.5.0",
